@@ -429,6 +429,11 @@ Error SaveObj(const char *filename, Object *obj, MaterialLib *lib, float boost) 
 };
 
 // TODO: **Important** Implement the function to save a scene to a JSON file
+// TODO: **Important** Design the JSON layout for the scene and objects
+// Json Layout:
+// {
+//   "objects": [
+//     {
 Error SaveSceneToJson(const ObjectList *scene, const char *filename) {
 	for (int i = 0; i < scene->count; i++) {
 		// TODO: **Important** Process each object in the scene
