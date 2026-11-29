@@ -40,6 +40,7 @@ typedef struct {
     float3 prevTarget;
     float3 targetVelocity;
     float3 targetAccel;
+    int manoeuvreFrames;
     int hasPrevTarget;
     int targetMoved;
 } Controller;
@@ -50,6 +51,7 @@ static void initController(Controller *ctrl, const Plane *plane) {
     ctrl->prevTarget = (float3){0.0f, 0.0f, 0.0f, 0.0f};
     ctrl->targetVelocity = (float3){0.0f, 0.0f, 0.0f, 0.0f};
     ctrl->targetAccel = (float3){0.0f, 0.0f, 0.0f, 0.0f};
+    ctrl->manoeuvreFrames = 0;
     ctrl->hasPrevTarget = 0;
     ctrl->targetMoved = 1;
 }

@@ -87,6 +87,13 @@
 #define BANK_TURN_ROLL 0.6f
 #define BANK_TURN_ROLL_MIN_SIN 0.02f
 
+// The 0.6 s rollout cannot see the payoff of a hard pull, so a target that
+// keeps manoeuvring off the nose gets its elevator command capped (0.5 is level).
+#define SUSTAINED_MANOEUVRE_FRAMES 5
+#define MANOEUVRE_PULL_RANGE 500.0f
+#define MANOEUVRE_PULL_HEADING_COS 0.6f
+#define MANOEUVRE_ELEVATOR_CAP (0.5f - BANK_TURN_PULL * BANK_TURN_MAX_RATE)
+
 static const float3 PLANE_TARGET_OFFSET = {1000.0f, 1000.0f, 1000.0f, 0.0f};
 
 // Missile sweep geometries.  Main is the long lead shot (at 1.7 km a Mach 2+
@@ -430,6 +437,11 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 		ctrl->targetAccel = (float3){0.0f, 0.0f, 0.0f, 0.0f};
 		ctrl->hasPrevTarget = 1;
 	}
+	if (Float3_Length(ctrl->targetAccel) > TARGET_MANOEUVER_ACCEL) {
+		ctrl->manoeuvreFrames = ctrl->manoeuvreFrames < SUSTAINED_MANOEUVRE_FRAMES ? ctrl->manoeuvreFrames + 1 : SUSTAINED_MANOEUVRE_FRAMES;
+	} else {
+		ctrl->manoeuvreFrames = 0;
+	}
 	ctrl->prevTarget = target;
 
 	float3 targetVel = Float3_Scale(ctrl->targetVelocity, TARGET_LEAD_GAIN);
@@ -575,6 +587,13 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 			}
 		}
 		if (!improved) break;
+	}
+
+	float3 toTarget = Float3_Sub(target, ctrl->plane.position);
+	float targetRange = Float3_Length(toTarget);
+	if (ctrl->manoeuvreFrames >= SUSTAINED_MANOEUVRE_FRAMES && targetRange > MANOEUVRE_PULL_RANGE &&
+		Float3_Dot(planeGetForwardVector(&ctrl->plane), toTarget) < MANOEUVRE_PULL_HEADING_COS * targetRange) {
+		bestProbe[1] = fminf(bestProbe[1], MANOEUVRE_ELEVATOR_CAP);
 	}
 
 	// Command the best control the search actually scored, not the iterate the
