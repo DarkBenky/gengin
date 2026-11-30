@@ -140,7 +140,7 @@ cat > "$PATCH_FILE" <<YAML
           - id: nemotron-bolt-e4b
             name: Ornith-1.5-9B + LoRA v2 (local small)
             contextWindow: 262144
-            maxTokens: 16000
+            maxTokens: 65536
             input: [text]
 - id: agent-default-model
   config:
