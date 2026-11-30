@@ -110,8 +110,8 @@ cat > "$PATCH_FILE" <<YAML
           maxTokensField: max_tokens
         models:
           - id: qwen3.8-flash-next-iq3_s
-            name: qwen3.8-flash-next-iq3_s (Local)
-            contextWindow: 256000
+            name: Qwen3.8-Flash-Next IQ3_S (local)
+            contextWindow: 262144
             maxTokens: 16000
             input: [text]
       local-gengin-ds:
@@ -124,8 +124,8 @@ cat > "$PATCH_FILE" <<YAML
           maxTokensField: max_tokens
         models:
           - id: deepseek-v4.1-flash-proxy
-            name: deepseek flash v4.1 (proxy)
-            contextWindow: 655360
+            name: DeepSeek-V4.1-Flash (proxy)
+            contextWindow: 1048576
             maxTokens: 393216
             input: [text, image]
       local-gengin-small:
@@ -138,14 +138,32 @@ cat > "$PATCH_FILE" <<YAML
           maxTokensField: max_tokens
         models:
           - id: nemotron-bolt-e4b
-            name: Nemotron-3.5-Bolt-E4B (Local small)
-            contextWindow: 131072
+            name: Ornith-1.5-9B + LoRA v2 (local small)
+            contextWindow: 262144
             maxTokens: 16000
             input: [text]
 - id: agent-default-model
   config:
     provider: local-gengin
     model: qwen3.8-flash-next-iq3_s
+# Built-in DeepSeek provider: the shipped catalog spells "DeepSeek-V41-Flash"
+# and assumes 1M ctx / 256k out; the live API reports 1048576 / 393216.
+- id: llm-deepseek
+  config:
+    models:
+      - id: deepseek-flash
+        name: DeepSeek-V4.1-Flash
+        contextWindow: 1048576
+        maxTokens: 393216
+        inputModalities: [text, image]
+        systemPromptUpdate: in-history
+        toolUpdate: addition-only
+      - id: deepseek-v4-pro
+        name: DeepSeek-V4-Pro
+        description: Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.
+        contextWindow: 1048576
+        maxTokens: 393216
+        inputModalities: [text]
 # Proprietary code: no session-log contribution to DeepSeek.
 - id: session-log-deepseek
   disabled: true

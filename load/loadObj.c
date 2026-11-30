@@ -430,10 +430,42 @@ Error SaveObj(const char *filename, Object *obj, MaterialLib *lib, float boost) 
 
 // TODO: **Important** Implement the function to save a scene to a JSON file
 // TODO: **Important** Design the JSON layout for the scene and objects
-// Json Layout:
+//
+// Json layout:
 // {
 //   "objects": [
 //     {
+//       "type": "shape" or "object",
+//
+//       // omitted when it is an object
+//       "shapeType": "cube" or "sphere" or "sphereHigh" or "plane" or "quad" or "disk" or
+//                    "cone" or "cylinder" or "tube" or "capsule" or "hemisphere" or "torus" or
+//                    "pyramid" or "prism" or "uvSphere" or "icosphere",
+//
+//       "position": [0, 1, 2],
+//       "rotation": [0, 1, 3],
+//       "scale": [0, 1, 3],
+//
+//       // omitted when it is an object
+//       "materialColor": [0, 1, 2],
+//       "materialRoughness": 0.0,
+//       "materialMetallic": 0.0,
+//       "materialEmission": 0.0,
+//
+//       // omitted when it is a shape
+//       "objectBinPath": "../../object.bin",
+//
+//       // scripting fields, all optional
+//       "movePositions": [[0, 1, 2], [0, 1, 3]],
+//       "moveRotations": [[0, 1, 3], [0, 1, 3]],
+//       "moveScales": [[0, 1, 3], [0, 1, 3]],
+//       // at frame 100 the object is at [0, 1, 3] with rotation [0, 1, 3] and scale [0, 1, 3]
+//       "moveTimes": [0, 100],
+//       "moveInterpolation": "linear" or "spline" or "teleport"
+//     }
+//   ]
+// }
+
 Error SaveSceneToJson(const ObjectList *scene, const char *filename) {
 	for (int i = 0; i < scene->count; i++) {
 		// TODO: **Important** Process each object in the scene
