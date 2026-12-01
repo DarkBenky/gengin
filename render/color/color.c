@@ -95,6 +95,18 @@ void ConvertToLdrMp(const float3 *inHdr, uint32 *outLdr, int width, int height, 
 	poolWait(threadPool);
 }
 
+static const uint32 VIEW_SKY_PIXEL = 0xFF000000u;
+
+static inline bool depthIsSky(float d) {
+	return d <= 0.0f || d >= DEPTH_FAR;
+}
+
+static inline uint32 hashIdColor(uint32 id) {
+	uint32 h = id * 2654435761u;
+	h ^= h >> 13;
+	return VIEW_SKY_PIXEL | ((h & 0xFF) << 16) | (h & 0xFF00) | ((h >> 16) & 0xFF);
+}
+
 void VisualizeBuffer(const Camera *camera, int mode) {
 	if (mode == 0) return; // VIEW_COLOR
 	const int n = camera->screenWidth * camera->screenHeight;
@@ -134,7 +146,7 @@ void VisualizeBuffer(const Camera *camera, int mode) {
 		if (range < 1e-6f) range = 1.0f;
 		for (int i = 0; i < n; i++) {
 			float d = camera->depthBuffer[i];
-			float t = (d <= 0.0f || d >= DEPTH_FAR) ? 0.0f : 1.0f - (d - dMin) / range;
+			float t = depthIsSky(d) ? 0.0f : 1.0f - (d - dMin) / range;
 			camera->framebufferLdr[i] = PackColorSafe(t, t, t);
 		}
 		return;
@@ -145,7 +157,7 @@ void VisualizeBuffer(const Camera *camera, int mode) {
 		float3 pMax = {-DEPTH_FAR, -DEPTH_FAR, -DEPTH_FAR};
 		for (int i = 0; i < n; i++) {
 			float d = camera->depthBuffer[i];
-			if (d <= 0.0f || d >= DEPTH_FAR) continue;
+			if (depthIsSky(d)) continue;
 			float3 p = camera->positionBuffer[i];
 			if (p.x < pMin.x) pMin.x = p.x;
 			if (p.y < pMin.y) pMin.y = p.y;
@@ -160,8 +172,8 @@ void VisualizeBuffer(const Camera *camera, int mode) {
 			pMax.z > pMin.z ? 1.0f / (pMax.z - pMin.z) : 0.0f};
 		for (int i = 0; i < n; i++) {
 			float d = camera->depthBuffer[i];
-			if (d <= 0.0f || d >= DEPTH_FAR) {
-				camera->framebufferLdr[i] = 0xFF000000u;
+			if (depthIsSky(d)) {
+				camera->framebufferLdr[i] = VIEW_SKY_PIXEL;
 				continue;
 			}
 			float3 p = camera->positionBuffer[i];
@@ -176,13 +188,11 @@ void VisualizeBuffer(const Camera *camera, int mode) {
 	if (mode == 5) { // VIEW_OBJECT_ID
 		for (int i = 0; i < n; i++) {
 			float d = camera->depthBuffer[i];
-			if (d <= 0.0f || d >= DEPTH_FAR) {
-				camera->framebufferLdr[i] = 0xFF000000u;
+			if (depthIsSky(d)) {
+				camera->framebufferLdr[i] = VIEW_SKY_PIXEL;
 				continue;
 			}
-			uint32 h = (uint32)camera->objectIdBuffer[i] * 2654435761u;
-			h ^= h >> 13;
-			camera->framebufferLdr[i] = 0xFF000000u | ((h & 0xFF) << 16) | (h & 0xFF00) | ((h >> 16) & 0xFF);
+			camera->framebufferLdr[i] = hashIdColor((uint32)camera->objectIdBuffer[i]);
 		}
 		return;
 	}
@@ -190,13 +200,11 @@ void VisualizeBuffer(const Camera *camera, int mode) {
 	if (mode == 6) { // VIEW_TRIANGLE_ID
 		for (int i = 0; i < n; i++) {
 			float d = camera->depthBuffer[i];
-			if (d <= 0.0f || d >= DEPTH_FAR) {
-				camera->framebufferLdr[i] = 0xFF000000u;
+			if (depthIsSky(d)) {
+				camera->framebufferLdr[i] = VIEW_SKY_PIXEL;
 				continue;
 			}
-			uint32 h = (uint32)camera->triangleIdBuffer[i] * 2654435761u;
-			h ^= h >> 13;
-			camera->framebufferLdr[i] = 0xFF000000u | ((h & 0xFF) << 16) | (h & 0xFF00) | ((h >> 16) & 0xFF);
+			camera->framebufferLdr[i] = hashIdColor((uint32)camera->triangleIdBuffer[i]);
 		}
 		return;
 	}
@@ -204,8 +212,8 @@ void VisualizeBuffer(const Camera *camera, int mode) {
 	if (mode == 7) { // VIEW_UV
 		for (int i = 0; i < n; i++) {
 			float d = camera->depthBuffer[i];
-			if (d <= 0.0f || d >= DEPTH_FAR) {
-				camera->framebufferLdr[i] = 0xFF000000u;
+			if (depthIsSky(d)) {
+				camera->framebufferLdr[i] = VIEW_SKY_PIXEL;
 				continue;
 			}
 			uvMap uv = camera->uvBuffer[i];
@@ -217,8 +225,8 @@ void VisualizeBuffer(const Camera *camera, int mode) {
 	if (mode == 8) { // VIEW_EMISSION
 		for (int i = 0; i < n; i++) {
 			float d = camera->depthBuffer[i];
-			if (d <= 0.0f || d >= DEPTH_FAR) {
-				camera->framebufferLdr[i] = 0xFF000000u;
+			if (depthIsSky(d)) {
+				camera->framebufferLdr[i] = VIEW_SKY_PIXEL;
 				continue;
 			}
 			float3 e = camera->bloomBuffer[i];
@@ -231,7 +239,7 @@ void VisualizeBuffer(const Camera *camera, int mode) {
 		float maxAbs = 1e-6f;
 		for (int i = 0; i < n; i++) {
 			float d = camera->depthBuffer[i];
-			if (d <= 0.0f || d >= DEPTH_FAR) continue;
+			if (depthIsSky(d)) continue;
 			float2 m = camera->motionVectorBuffer[i];
 			if (fabsf(m.x) > maxAbs) maxAbs = fabsf(m.x);
 			if (fabsf(m.y) > maxAbs) maxAbs = fabsf(m.y);
@@ -239,8 +247,8 @@ void VisualizeBuffer(const Camera *camera, int mode) {
 		float scale = 0.5f / maxAbs;
 		for (int i = 0; i < n; i++) {
 			float d = camera->depthBuffer[i];
-			if (d <= 0.0f || d >= DEPTH_FAR) {
-				camera->framebufferLdr[i] = 0xFF000000u;
+			if (depthIsSky(d)) {
+				camera->framebufferLdr[i] = VIEW_SKY_PIXEL;
 				continue;
 			}
 			float2 m = camera->motionVectorBuffer[i];
