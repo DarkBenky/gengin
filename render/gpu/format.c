@@ -213,11 +213,26 @@ void CL_Dispatch3D(CL_Context *ctx, CL_Pipeline *pip, size_t x, size_t y, size_t
 char *CL_LoadFile(const char *path) {
 	FILE *f = fopen(path, "rb");
 	if (!f) return NULL;
-	fseek(f, 0, SEEK_END);
-	size_t size = ftell(f);
-	rewind(f);
+	if (fseek(f, 0, SEEK_END) != 0) {
+		fclose(f);
+		return NULL;
+	}
+	long end = ftell(f);
+	if (end < 0 || fseek(f, 0, SEEK_SET) != 0) {
+		fclose(f);
+		return NULL;
+	}
+	size_t size = (size_t)end;
 	char *buf = malloc(size + 1);
-	fread(buf, 1, size, f);
+	if (!buf) {
+		fclose(f);
+		return NULL;
+	}
+	if (fread(buf, 1, size, f) != size) {
+		free(buf);
+		fclose(f);
+		return NULL;
+	}
 	buf[size] = '\0';
 	fclose(f);
 	return buf;
