@@ -89,24 +89,23 @@ void idRegister_Add(idRegister *reg, uint32 Id, uint32 sceneIndex) {
 	reg->count++;
 }
 
-void idRegister_Remove(idRegister *reg, uint32 Id) {
+static int idRegister_IndexOf(const idRegister *reg, uint32 Id) {
 	for (uint32 i = 0; i < reg->count; i++) {
-		if (reg->Ids[i] == Id) {
-			reg->Ids[i] = reg->Ids[reg->count - 1];
-			reg->Indices[i] = reg->Indices[reg->count - 1];
-			reg->count--;
-			return;
-		}
+		if (reg->Ids[i] == Id) return (int)i;
 	}
+	return -1;
+}
+
+void idRegister_Remove(idRegister *reg, uint32 Id) {
+	int i = idRegister_IndexOf(reg, Id);
+	if (i < 0) return;
+	reg->Ids[i] = reg->Ids[reg->count - 1];
+	reg->Indices[i] = reg->Indices[reg->count - 1];
+	reg->count--;
 }
 
 bool idRegister_Contains(const idRegister *reg, uint32 Id) {
-	for (uint32 i = 0; i < reg->count; i++) {
-		if (reg->Ids[i] == Id) {
-			return true;
-		}
-	}
-	return false;
+	return idRegister_IndexOf(reg, Id) >= 0;
 }
 
 void idRegister_Free(idRegister *reg) {
@@ -211,26 +210,22 @@ void getObjects(const Client *c, ObjectList *scene, MaterialLib *matLib, idRegis
 		// 	   obj->Scale.x, obj->Scale.y, obj->Scale.z,
 		// 	   modelTypeToString(idModel(obj->Id)));
 
-		if (idRegister_Contains(reg, obj->Id)) {
+		int j = idRegister_IndexOf(reg, obj->Id);
+		if (j >= 0) {
 			// update existing object transform — safe: indices never invalidate
-			for (uint32 j = 0; j < reg->count; j++) {
-				if (reg->Ids[j] == obj->Id) {
-					Object *o = &scene->objects[reg->Indices[j]];
-					float3 rot = unwrapFloat3(o->rotation, obj->Rotation);
-					o->position.x += (obj->Position.x - o->position.x) * alpha;
-					o->position.y += (obj->Position.y - o->position.y) * alpha;
-					o->position.z += (obj->Position.z - o->position.z) * alpha;
-					o->rotation.x += (rot.x - o->rotation.x) * alpha;
-					o->rotation.y += (rot.y - o->rotation.y) * alpha;
-					o->rotation.z += (rot.z - o->rotation.z) * alpha;
-					o->scale.x += (obj->Scale.x - o->scale.x) * alpha;
-					o->scale.y += (obj->Scale.y - o->scale.y) * alpha;
-					o->scale.z += (obj->Scale.z - o->scale.z) * alpha;
-					Object_UpdateWorldBounds(o);
-					seen[j] = true;
-					break;
-				}
-			}
+			Object *o = &scene->objects[reg->Indices[j]];
+			float3 rot = unwrapFloat3(o->rotation, obj->Rotation);
+			o->position.x += (obj->Position.x - o->position.x) * alpha;
+			o->position.y += (obj->Position.y - o->position.y) * alpha;
+			o->position.z += (obj->Position.z - o->position.z) * alpha;
+			o->rotation.x += (rot.x - o->rotation.x) * alpha;
+			o->rotation.y += (rot.y - o->rotation.y) * alpha;
+			o->rotation.z += (rot.z - o->rotation.z) * alpha;
+			o->scale.x += (obj->Scale.x - o->scale.x) * alpha;
+			o->scale.y += (obj->Scale.y - o->scale.y) * alpha;
+			o->scale.z += (obj->Scale.z - o->scale.z) * alpha;
+			Object_UpdateWorldBounds(o);
+			seen[j] = true;
 		} else {
 			// new object — load model and add to scene and registry
 			printf("New object detected with Id=%u, loading model...\n", obj->Id);
