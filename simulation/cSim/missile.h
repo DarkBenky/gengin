@@ -38,6 +38,10 @@ typedef struct {
 	float frontPitchAct, frontYawAct;
 	float backPitchAct, backYawAct;
 	float thrustPitchAct, thrustYawAct;
+
+	float3 prevTargetVel;
+	float3 targetAccel;
+	int targetTrackValid;
 } Missile;
 
 // Returns 0 on success.

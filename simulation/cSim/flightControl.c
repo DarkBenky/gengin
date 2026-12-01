@@ -67,6 +67,14 @@
 #define EXT_MISS_HORIZON 3.5f
 #define EXT_MISS_STEPS 8
 #define EXT_MISS_WEIGHT 0.02f
+// The arc carries the rollout's turn rate forward and advances the target along
+// a straight line; both are model error, and the further the arc runs the more
+// of it is guesswork.  How far it is worth trusting falls with how fast the
+// target is actually moving, so samples are dropped rather than trusted: the
+// shed ramps linearly from none at a standstill to EXT_MISS_SHED_STEPS of the
+// EXT_MISS_STEPS samples at EXT_MISS_TRUST_SPEED.
+#define EXT_MISS_TRUST_SPEED 75.0f
+#define EXT_MISS_SHED_STEPS 4
 // A strong terminal demand puts the walk's optimum against the surface stops;
 // charging deflection past a quarter of the stick travel keeps authority margin.
 #define SURFACE_MARGIN_FRACTION 0.25f
@@ -183,47 +191,6 @@ static inline float rollMisalignment(const Plane *plane, float3 target) {
 	return Float3_Dot(Float3_Cross(up, idealUp), forward);
 }
 
-float rollLoss(const Plane *plane, float3 target) {
-	float3 toTarget = Float3_Normalize(Float3_Sub(target, plane->position));
-	float3 forward = planeGetForwardVector(plane);
-	float3 up = planeGetUpVector(plane);
-
-	// Projection kept unnormalized: atan2 is scale-invariant, while
-	// normalizing a near-degenerate projection amplified float noise.
-	float3 idealUp = Float3_Sub(toTarget, Float3_Scale(forward, Float3_Dot(toTarget, forward)));
-
-	float cross = Float3_Dot(Float3_Cross(up, idealUp), forward);
-	float dot = Float3_Dot(up, idealUp);
-
-	return fabsf(atan2f(cross, dot)); // radians, 0 = perfect roll alignment
-}
-
-float pitchLoss(const Plane *plane, float3 target) {
-	float3 toTarget = Float3_Normalize(Float3_Sub(target, plane->position));
-	float3 forward = planeGetForwardVector(plane);
-	float3 right = planeGetRightVector(plane);
-
-	float3 idealForward = Float3_Sub(toTarget, Float3_Scale(right, Float3_Dot(toTarget, right)));
-
-	float cross = Float3_Dot(Float3_Cross(forward, idealForward), right);
-	float dot = Float3_Dot(forward, idealForward);
-
-	return fabsf(atan2f(cross, dot)); // radians, 0 = perfect pitch alignment
-}
-
-float yawLoss(const Plane *plane, float3 target) {
-	float3 toTarget = Float3_Normalize(Float3_Sub(target, plane->position));
-	float3 forward = planeGetForwardVector(plane);
-	float3 up = planeGetUpVector(plane);
-
-	float3 idealForward = Float3_Sub(toTarget, Float3_Scale(up, Float3_Dot(toTarget, up)));
-
-	float cross = Float3_Dot(Float3_Cross(forward, idealForward), up);
-	float dot = Float3_Dot(forward, idealForward);
-
-	return fabsf(atan2f(cross, dot)); // radians, 0 = perfect yaw alignment
-}
-
 static inline float flightPathMissDistance(float3 velocity, float3 toTarget) {
 	float3 path = Float3_Normalize(velocity);
 	float along = Float3_Dot(toTarget, path);
@@ -252,6 +219,15 @@ static inline float extendedFlightPathMiss(const Plane *start, const Plane *simP
 	axis = axisLen > 1e-5f ? Float3_Scale(axis, 1.0f / axisLen) : (float3){0.0f, 1.0f, 0.0f, 0.0f};
 
 	const float stepDt = EXT_MISS_HORIZON / (float)EXT_MISS_STEPS;
+	// targetVel is ctrl->targetVelocity already scaled by TARGET_LEAD_GAIN, the
+	// same gain the rollout advances the target by; undoing it keeps this
+	// threshold in metres per second.  Samples are counted, not their spacing,
+	// so a target below an eighth of the trust speed keeps the exact arc it had.
+	float targetSpeed = Float3_Length(targetVel) / TARGET_LEAD_GAIN;
+	int arcSteps = EXT_MISS_STEPS - (int)(EXT_MISS_SHED_STEPS * fminf(targetSpeed / EXT_MISS_TRUST_SPEED, 1.0f) + 0.5f);
+	if (arcSteps < 1) {
+		arcSteps = 1;
+	}
 	const float dTheta = omega * stepDt;
 	const float rotCos = cosf(dTheta);
 	const float rotSin = sinf(dTheta);
@@ -259,7 +235,7 @@ static inline float extendedFlightPathMiss(const Plane *start, const Plane *simP
 	float3 pos = simPlane->position;
 	float3 tgt = predictedTarget;
 	float best = Float3_Length(Float3_Sub(tgt, pos));
-	for (int i = 0; i < EXT_MISS_STEPS; i++) {
+	for (int i = 0; i < arcSteps; i++) {
 		float3 rotated = Float3_Add(Float3_Add(Float3_Scale(dir, rotCos), Float3_Scale(Float3_Cross(axis, dir), rotSin)),
 									Float3_Scale(axis, Float3_Dot(axis, dir) * (1.0f - rotCos)));
 		dir = Float3_Normalize(rotated);
@@ -337,7 +313,8 @@ static float evaluateLossV2PlusTuned2(const Controller *ctrl, float values[3], f
 
 	for (int step = 0; step < ctrl->LookaheadSteps; step++) {
 		updatePlane(&simPlane, simDeltaTime, NULL);
-		predictedTarget = Float3_Add(predictedTarget, Float3_Scale(targetVel, simDeltaTime));
+		float3 targetStepVel = Float3_Add(targetVel, Float3_Scale(ctrl->targetAccel, (float)(step + 1) * simDeltaTime));
+		predictedTarget = Float3_Add(predictedTarget, Float3_Scale(targetStepVel, simDeltaTime));
 		runningAlignment += alignmentLoss(&simPlane, predictedTarget);
 		runningAlignVel += alignmentLossVelocity(&simPlane, predictedTarget);
 		float d = distanceToTarget(&simPlane, predictedTarget);
@@ -395,7 +372,8 @@ static float evaluateLossV2PlusTuned2Manoeuver(const Controller *ctrl, float val
 
 	for (int step = 0; step < ctrl->LookaheadSteps; step++) {
 		updatePlane(&simPlane, simDeltaTime, NULL);
-		predictedTarget = Float3_Add(predictedTarget, Float3_Scale(targetVel, simDeltaTime));
+		float3 targetStepVel = Float3_Add(targetVel, Float3_Scale(ctrl->targetAccel, (float)(step + 1) * simDeltaTime));
+		predictedTarget = Float3_Add(predictedTarget, Float3_Scale(targetStepVel, simDeltaTime));
 		runningAlignment += alignmentLoss(&simPlane, predictedTarget);
 		runningAlignVel += alignmentLossVelocity(&simPlane, predictedTarget);
 		const float bank = rollMisalignment(&simPlane, predictedTarget);
@@ -625,10 +603,24 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 #define MISSILE_TVC_TURN_MIN_ANGLE 0.3f
 #define MISSILE_TVC_TURN_FADE_ANGLE 0.35f
 #define MISSILE_TVC_TURN_TIME 0.3f
+#define MISSILE_TARGET_ACCEL_MAX 100.0f
+#define MISSILE_APN_RANGE 1500.0f
 
 // PN accel command mapped to fin deflections via the plant's per-deflection authority.
-MissileControllerOutput getControllerOutputMissile(const Missile *missile, float3 targetPosition, float3 targetVelocity, float deltaTime) {
-	float3 accelCmd = missileGuidanceAccel(missile->position, missile->velocity, targetPosition, targetVelocity, missile->spec.pnGain);
+MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targetPosition, float3 targetVelocity, float deltaTime) {
+	if (missile->targetTrackValid && deltaTime > 1e-6f) {
+		missile->targetAccel = Float3_Scale(Float3_Sub(targetVelocity, missile->prevTargetVel), 1.0f / deltaTime);
+	} else {
+		missile->targetAccel = (float3){0.0f, 0.0f, 0.0f, 0.0f};
+		missile->targetTrackValid = 1;
+	}
+	float accelLen = Float3_Length(missile->targetAccel);
+	if (accelLen > MISSILE_TARGET_ACCEL_MAX) {
+		missile->targetAccel = Float3_Scale(missile->targetAccel, MISSILE_TARGET_ACCEL_MAX / accelLen);
+	}
+	missile->prevTargetVel = targetVelocity;
+
+	float3 accelCmd = missileGuidanceAccel(missile->position, missile->velocity, targetPosition, targetVelocity, missile->targetAccel, missile->spec.pnGain);
 
 	float3 fwd = Float3_Normalize(missile->velocity);
 	float3 rightRaw = Float3_Cross(fwd, (float3){0.0f, 1.0f, 0.0f, 0.0f});
@@ -684,7 +676,7 @@ MissileControllerOutput getControllerOutputMissile(const Missile *missile, float
 }
 
 // Proportional-navigation guidance for the point-mass missile model.
-float3 missileGuidanceAccel(float3 position, float3 velocity, float3 targetPosition, float3 targetVelocity, float pnGain) {
+float3 missileGuidanceAccel(float3 position, float3 velocity, float3 targetPosition, float3 targetVelocity, float3 targetAccel, float pnGain) {
 	float3 rel = Float3_Sub(targetPosition, position);
 	float range = Float3_Length(rel);
 	float speed = Float3_Length(velocity);
@@ -697,6 +689,11 @@ float3 missileGuidanceAccel(float3 position, float3 velocity, float3 targetPosit
 	float closing = fmaxf(-Float3_Dot(relVel, los), 0.25f * speed);
 	float3 losRate = Float3_Scale(Float3_Cross(rel, relVel), 1.0f / (range * range));
 	float3 cmd = Float3_Scale(Float3_Cross(losRate, Float3_Scale(velocity, 1.0f / speed)), pnGain * closing);
+	// Pure PN nulls the LOS rate only for a non-accelerating target, so half the
+	// target's turn is fed forward over the terminal window where it still predicts.
+	float3 accelPerp = Float3_Sub(targetAccel, Float3_Scale(los, Float3_Dot(targetAccel, los)));
+	float apnWeight = fminf(1.0f, fmaxf(0.0f, (MISSILE_APN_RANGE - range) / MISSILE_APN_RANGE));
+	cmd = Float3_Add(cmd, Float3_Scale(accelPerp, 0.5f * pnGain * apnWeight));
 	return Float3_Sub(cmd, Float3_Scale(velocity, Float3_Dot(cmd, velocity) / (speed * speed)));
 }
 
