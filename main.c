@@ -77,6 +77,16 @@ void SimObjToRenderObj(Plane *simPlane, Object *renderObj, Camera *camera, Input
 		planeSetRudderPct(simPlane, 50.0f);
 }
 
+// Keep plane in front of camera, facing the same direction, offset slightly below view center
+static void placePlaneInFrontOfCamera(Object *plane, const Camera *camera) {
+	float3 fwd = Float3_Normalize(camera->forward);
+	plane->position = Float3_Add(
+		Float3_Add(camera->position, Float3_Scale(fwd, 10.0f)),
+		Float3_Scale(Float3_Normalize(camera->up), -2.5f));
+	plane->rotation = (float3){0.0f, atan2f(fwd.x, fwd.z) + (float)(M_PI * 1.5), 0.0f};
+	Object_UpdateWorldBounds(plane);
+}
+
 int main() {
 	srand((uint32)getpid());
 
@@ -249,15 +259,9 @@ int main() {
 		if (input.keys[KB_KEY_E]) CameraMoveUp(&camera, -0.2f);
 		if (input.mouse[MOUSE_LEFT]) CameraRotate(&camera, input.mouseDY * 0.005f, -input.mouseDX * 0.005f);
 
-		// Keep plane in front of camera, facing the same direction, offset slightly below view center
 		// ObjectList_Add may have reallocated the scene array (setup adds + server sync); re-fetch by index
 		plane = &scene.objects[f16SceneIndex];
-		float3 fwd = Float3_Normalize(camera.forward);
-		plane->position = Float3_Add(
-			Float3_Add(camera.position, Float3_Scale(fwd, 10.0f)),
-			Float3_Scale(Float3_Normalize(camera.up), -2.5f));
-		plane->rotation = (float3){0.0f, atan2f(fwd.x, fwd.z) + (float)(M_PI * 1.5), 0.0f};
-		Object_UpdateWorldBounds(plane);
+		placePlaneInFrontOfCamera(plane, &camera);
 
 		// SimObjToRenderObj(&simPlane, plane, &camera, &input, window);
 
