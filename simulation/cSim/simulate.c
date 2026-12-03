@@ -1,4 +1,5 @@
 #include "simulate.h"
+#include "../../math/vector3.h"
 #include <math.h>
 
 #ifndef M_PI
@@ -66,24 +67,9 @@ static void atmosphere(float altitude, float *outDensity, float *outSpeedOfSound
 	*outSpeedOfSound = sqrtf(1.4f * 287.05f * T);
 }
 
-static float3 f3Add(float3 a, float3 b) {
-	return (float3){a.x + b.x, a.y + b.y, a.z + b.z, 0.0f};
-}
-static float3 f3Scale(float3 v, float s) {
-	return (float3){v.x * s, v.y * s, v.z * s, 0.0f};
-}
-static float3 f3Cross(float3 a, float3 b) {
-	return (float3){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x, 0.0f};
-}
-static float f3Dot(float3 a, float3 b) {
-	return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-static float f3Len(float3 v) {
-	return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
-}
 static float3 f3Norm(float3 v) {
-	float l = f3Len(v);
-	return l > 1e-6f ? f3Scale(v, 1.0f / l) : (float3){1.0f, 0.0f, 0.0f, 0.0f};
+	float l = Float3_Length(v);
+	return l > 1e-6f ? Float3_Scale(v, 1.0f / l) : (float3){1.0f, 0.0f, 0.0f, 0.0f};
 }
 
 // Seed helper + carried-frame builder for the plane's body frame.
@@ -95,9 +81,9 @@ static float3 f3Norm(float3 v) {
 // whole frame 180 deg in one step and broke loops and vertical flight.
 static float3 seedBodyRight(float3 fwd) {
 	float3 ref = (fabsf(fwd.y) < 0.9f) ? (float3){0.0f, 1.0f, 0.0f, 0.0f} : (float3){1.0f, 0.0f, 0.0f, 0.0f};
-	float3 right = f3Cross(ref, fwd);
-	if (f3Len(right) < 1e-3f) {
-		right = f3Cross((float3){0.0f, 0.0f, 1.0f, 0.0f}, fwd);
+	float3 right = Float3_Cross(ref, fwd);
+	if (Float3_Length(right) < 1e-3f) {
+		right = Float3_Cross((float3){0.0f, 0.0f, 1.0f, 0.0f}, fwd);
 	}
 	return f3Norm(right);
 }
@@ -110,13 +96,13 @@ static void buildFrame(const Plane *plane, float3 *outRight, float3 *outUp) {
 	float3 fwd = f3Norm(plane->forward);
 	// Re-orthonormalize the carried frame against forward; it lags by at most
 	// the rotation of one step, so this only removes float drift.
-	float3 right0 = f3Add(plane->bodyRight, f3Scale(fwd, -f3Dot(plane->bodyRight, fwd)));
-	float rl = f3Len(right0);
-	right0 = (rl > 1e-4f) ? f3Scale(right0, 1.0f / rl) : seedBodyRight(fwd);
-	float3 up0 = f3Cross(fwd, right0);
+	float3 right0 = Float3_Add(plane->bodyRight, Float3_Scale(fwd, -Float3_Dot(plane->bodyRight, fwd)));
+	float rl = Float3_Length(right0);
+	right0 = (rl > 1e-4f) ? Float3_Scale(right0, 1.0f / rl) : seedBodyRight(fwd);
+	float3 up0 = Float3_Cross(fwd, right0);
 	float cb = cosf(plane->bankAngle), sb = sinf(plane->bankAngle);
-	*outRight = f3Add(f3Scale(right0, cb), f3Scale(up0, -sb));
-	*outUp = f3Add(f3Scale(up0, cb), f3Scale(right0, sb));
+	*outRight = Float3_Add(Float3_Scale(right0, cb), Float3_Scale(up0, -sb));
+	*outUp = Float3_Add(Float3_Scale(up0, cb), Float3_Scale(right0, sb));
 }
 
 // Lift and drag magnitudes from real effective AoA (body AoA + surface deflection, in degrees).
@@ -388,8 +374,8 @@ static float surfaceDeflection(const Surface *surface) {
 
 void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 	// Lazy-init velocity — handles base plane copies and old structs without velocity field.
-	if (f3Len(plane->velocity) < 1.0f && plane->currentSpeed > 1.0f)
-		plane->velocity = f3Scale(f3Norm(plane->forward), plane->currentSpeed);
+	if (Float3_Length(plane->velocity) < 1.0f && plane->currentSpeed > 1.0f)
+		plane->velocity = Float3_Scale(f3Norm(plane->forward), plane->currentSpeed);
 
 	float totalMass = plane->baseMass + plane->fuelMass * plane->currentFuelPercentage;
 
@@ -421,11 +407,11 @@ void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 	float gravityCue = fmaxf(0.0f, fminf(1.0f, up_banked.y * 2.0f));
 
 	// Real AoA and sideslip: angle between velocity vector and nose direction.
-	float speed = f3Len(plane->velocity);
-	float3 velNorm = speed > 1.0f ? f3Scale(plane->velocity, 1.0f / speed) : fwd;
-	float velFwd = f3Dot(velNorm, fwd);
-	float velUp = f3Dot(velNorm, up_banked);
-	float velRight = f3Dot(velNorm, right_banked);
+	float speed = Float3_Length(plane->velocity);
+	float3 velNorm = speed > 1.0f ? Float3_Scale(plane->velocity, 1.0f / speed) : fwd;
+	float velFwd = Float3_Dot(velNorm, fwd);
+	float velUp = Float3_Dot(velNorm, up_banked);
+	float velRight = Float3_Dot(velNorm, right_banked);
 	// aoa_rad > 0 means nose is above the flight path (classic positive AoA).
 	float aoa_rad = atan2f(-velUp, fmaxf(velFwd, 0.01f));
 	// sideslip_rad > 0 means the velocity vector points to the right of the nose
@@ -520,8 +506,8 @@ void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 	float pitchAng = plane->pitchRate * deltaTime;
 	float yawAng = plane->yawRate * deltaTime;
 
-	fwd = f3Norm(f3Add(fwd, f3Scale(up_banked, pitchAng)));
-	fwd = f3Norm(f3Add(fwd, f3Scale(right_banked, yawAng)));
+	fwd = f3Norm(Float3_Add(fwd, Float3_Scale(up_banked, pitchAng)));
+	fwd = f3Norm(Float3_Add(fwd, Float3_Scale(right_banked, yawAng)));
 	plane->bankAngle += plane->bankRate * deltaTime;
 	// Keep bank in (-pi, pi]: rolling for minutes used to accumulate unbounded
 	// radians, which loses precision and leaks into every sinf/cosf consumer.
@@ -536,7 +522,7 @@ void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 	// level (no heading kick in vertical or inverted flight).
 	float clampedBank = fmaxf(-1.2f, fminf(1.2f, plane->bankAngle));
 	float turnYaw = (9.81f / fmaxf(speed, 50.0f)) * tanf(clampedBank) * deltaTime * gravityCue;
-	fwd = f3Norm(f3Add(fwd, f3Scale(right_banked, turnYaw)));
+	fwd = f3Norm(Float3_Add(fwd, Float3_Scale(right_banked, turnYaw)));
 
 	// Carry the unbanked frame with the same nose rotations; bank is stored
 	// separately in bankAngle.  Keeping it integrated (instead of re-deriving
@@ -545,18 +531,18 @@ void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 	// |fwd.y| crossed 0.99.
 	{
 		float3 carried = plane->bodyRight;
-		carried = f3Add(carried, f3Scale(f3Cross(right_banked, carried), pitchAng));
-		carried = f3Add(carried, f3Scale(f3Cross(up_banked, carried), yawAng + turnYaw));
-		carried = f3Add(carried, f3Scale(fwd, -f3Dot(carried, fwd)));
-		float cl = f3Len(carried);
+		carried = Float3_Add(carried, Float3_Scale(Float3_Cross(right_banked, carried), pitchAng));
+		carried = Float3_Add(carried, Float3_Scale(Float3_Cross(up_banked, carried), yawAng + turnYaw));
+		carried = Float3_Add(carried, Float3_Scale(fwd, -Float3_Dot(carried, fwd)));
+		float cl = Float3_Length(carried);
 		if (cl < 0.05f) {
 			// frame lost (teleport / degenerate state): reseed from gravity
 			carried = seedBodyRight(fwd);
 		} else {
-			carried = f3Scale(carried, 1.0f / cl);
+			carried = Float3_Scale(carried, 1.0f / cl);
 		}
 		plane->bodyRight = carried;
-		plane->bodyUp = f3Cross(fwd, carried);
+		plane->bodyUp = Float3_Cross(fwd, carried);
 	}
 
 	plane->forward = fwd;
@@ -608,18 +594,18 @@ void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 	// up_banked rotated the force with the body even at 90 deg AoA, so the
 	// trajectory never followed the nose and sustained pulls tumbled instead
 	// of looping.
-	float3 liftDir = f3Add(up_banked, f3Scale(velNorm, -f3Dot(up_banked, velNorm)));
-	float liftLen = f3Len(liftDir);
-	liftDir = (liftLen > 0.05f) ? f3Scale(liftDir, 1.0f / liftLen) : up_banked;
-	worldForce = f3Add(worldForce, f3Scale(liftDir, totalLift));		 // lift perpendicular to relative wind
-	worldForce = f3Add(worldForce, f3Scale(velNorm, -totalDrag));		 // drag opposing velocity
-	worldForce = f3Add(worldForce, f3Scale(right_banked, totalLateral)); // lateral aero
+	float3 liftDir = Float3_Add(up_banked, Float3_Scale(velNorm, -Float3_Dot(up_banked, velNorm)));
+	float liftLen = Float3_Length(liftDir);
+	liftDir = (liftLen > 0.05f) ? Float3_Scale(liftDir, 1.0f / liftLen) : up_banked;
+	worldForce = Float3_Add(worldForce, Float3_Scale(liftDir, totalLift));		 // lift perpendicular to relative wind
+	worldForce = Float3_Add(worldForce, Float3_Scale(velNorm, -totalDrag));		 // drag opposing velocity
+	worldForce = Float3_Add(worldForce, Float3_Scale(right_banked, totalLateral)); // lateral aero
 
 	// Thrust along nose.
 	float effectiveThrust = (plane->currentFuelPercentage > 0.0f)
 								? plane->maxTrust * plane->currentTrustPercentage
 								: 0.0f;
-	worldForce = f3Add(worldForce, f3Scale(fwd, effectiveThrust));
+	worldForce = Float3_Add(worldForce, Float3_Scale(fwd, effectiveThrust));
 	worldForce.y -= 9.81f * totalMass; // gravity
 
 	// Fuel burn.
@@ -633,11 +619,11 @@ void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 	}
 
 	// Integrate velocity with net force.
-	float3 accel = f3Scale(worldForce, 1.0f / totalMass);
-	plane->velocity = f3Add(plane->velocity, f3Scale(accel, deltaTime));
-	plane->position = f3Add(plane->position, f3Scale(plane->velocity, deltaTime));
+	float3 accel = Float3_Scale(worldForce, 1.0f / totalMass);
+	plane->velocity = Float3_Add(plane->velocity, Float3_Scale(accel, deltaTime));
+	plane->position = Float3_Add(plane->position, Float3_Scale(plane->velocity, deltaTime));
 	plane->currentAltitude = plane->position.y;
-	plane->currentSpeed = f3Len(plane->velocity);
+	plane->currentSpeed = Float3_Length(plane->velocity);
 
 	if (newForwardDirection)
 		*newForwardDirection = plane->forward;
