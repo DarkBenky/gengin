@@ -187,18 +187,16 @@ static void AddTileGrid(ObjectList *list, MaterialLib *lib) {
 	ObjectList_Destroy(&tiles);
 }
 
-static void AddEmissiveCubes(ObjectList *list, MaterialLib *lib) {
+static void AddEmissiveCube(ObjectList *list, MaterialLib *lib, float3 position, float3 scale, float3 color) {
 	Object *cube = ObjectList_Add(list);
-	CreateCube(cube, (float3){-3.5f, 0.5f, 5.5f}, (float3){0.0f, 0.0f, 0.0f}, (float3){0.5f, 0.5f, 0.5f}, (float3){0.7f, 0.4f, 0.0f}, lib, 8.0f, 0.99f, 0.0f);
+	CreateCube(cube, position, (float3){0.0f, 0.0f, 0.0f}, scale, color, lib, 8.0f, 0.99f, 0.0f);
 	Object_UpdateWorldBounds(cube);
+}
 
-	Object *cube2 = ObjectList_Add(list);
-	CreateCube(cube2, (float3){3.5f, 0.5f, 5.5f}, (float3){0.0f, 0.0f, 0.0f}, (float3){1.5f, 1.5f, 1.5f}, (float3){0.0f, 0.6f, 0.3f}, lib, 8.0f, 0.99f, 0.0f);
-	Object_UpdateWorldBounds(cube2);
-
-	Object *cube3 = ObjectList_Add(list);
-	CreateCube(cube3, (float3){10.5f, 0.5f, 5.5f}, (float3){0.0f, 0.0f, 0.0f}, (float3){1.5f, 1.5f, 1.5f}, (float3){0.4f, 0.0f, 0.5f}, lib, 8.0f, 0.99f, 0.0f);
-	Object_UpdateWorldBounds(cube3);
+static void AddEmissiveCubes(ObjectList *list, MaterialLib *lib) {
+	AddEmissiveCube(list, lib, (float3){-3.5f, 0.5f, 5.5f}, (float3){0.5f, 0.5f, 0.5f}, (float3){0.7f, 0.4f, 0.0f});
+	AddEmissiveCube(list, lib, (float3){3.5f, 0.5f, 5.5f}, (float3){1.5f, 1.5f, 1.5f}, (float3){0.0f, 0.6f, 0.3f});
+	AddEmissiveCube(list, lib, (float3){10.5f, 0.5f, 5.5f}, (float3){1.5f, 1.5f, 1.5f}, (float3){0.4f, 0.0f, 0.5f});
 }
 
 static void AddMaterialGrid(ObjectList *list, MaterialLib *lib) {
@@ -241,22 +239,17 @@ static void AddMaterialGrid(ObjectList *list, MaterialLib *lib) {
 	ObjectList_Destroy(&grid);
 }
 
-static void AddReflectiveSpheres(ObjectList *list, MaterialLib *lib) {
+static void AddReflectiveSphere(ObjectList *list, MaterialLib *lib, float3 position, float3 color, float roughness, float metallic) {
 	Object *sphere = ObjectList_Add(list);
-	CreateSphereHighResolution(sphere, (float3){-7.0f, 1.5f, 9.5f}, (float3){0.0f, 0.0f, 0.0f}, (float3){4.0f, 4.0f, 4.0f}, (float3){0.85f, 0.65f, 0.15f}, lib, 0.0f, 0.25f, 0.8f);
+	CreateSphereHighResolution(sphere, position, (float3){0.0f, 0.0f, 0.0f}, (float3){4.0f, 4.0f, 4.0f}, color, lib, 0.0f, roughness, metallic);
 	Object_UpdateWorldBounds(sphere);
+}
 
-	Object *sphere2 = ObjectList_Add(list);
-	CreateSphereHighResolution(sphere2, (float3){7.0f, 1.5f, 9.5f}, (float3){0.0f, 0.0f, 0.0f}, (float3){4.0f, 4.0f, 4.0f}, (float3){0.20f, 0.70f, 0.80f}, lib, 0.0f, 0.15f, 0.4f);
-	Object_UpdateWorldBounds(sphere2);
-
-	Object *sphere3 = ObjectList_Add(list);
-	CreateSphereHighResolution(sphere3, (float3){0.0f, 1.5f, 9.5f}, (float3){0.0f, 0.0f, 0.0f}, (float3){4.0f, 4.0f, 4.0f}, (float3){0.80f, 0.80f, 0.80f}, lib, 0.0f, 0.05f, 0.9f);
-	Object_UpdateWorldBounds(sphere3);
-
-	Object *sphere4 = ObjectList_Add(list);
-	CreateSphereHighResolution(sphere4, (float3){14.0f, 1.5f, 9.5f}, (float3){0.0f, 0.0f, 0.0f}, (float3){4.0f, 4.0f, 4.0f}, (float3){0.80f, 0.80f, 0.80f}, lib, 0.0f, 0.05f, 0.9f);
-	Object_UpdateWorldBounds(sphere4);
+static void AddReflectiveSpheres(ObjectList *list, MaterialLib *lib) {
+	AddReflectiveSphere(list, lib, (float3){-7.0f, 1.5f, 9.5f}, (float3){0.85f, 0.65f, 0.15f}, 0.25f, 0.8f);
+	AddReflectiveSphere(list, lib, (float3){7.0f, 1.5f, 9.5f}, (float3){0.20f, 0.70f, 0.80f}, 0.15f, 0.4f);
+	AddReflectiveSphere(list, lib, (float3){0.0f, 1.5f, 9.5f}, (float3){0.80f, 0.80f, 0.80f}, 0.05f, 0.9f);
+	AddReflectiveSphere(list, lib, (float3){14.0f, 1.5f, 9.5f}, (float3){0.80f, 0.80f, 0.80f}, 0.05f, 0.9f);
 }
 
 // One of every primitive in SHAPE enum order, spawned through the ShapeSpawnRecord
