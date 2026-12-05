@@ -133,6 +133,11 @@ void highlightTaskFunction(void *arg) {
 	}
 }
 
+static inline int objectIdMask8(const int *ids, __m256i vTarget) {
+	__m256i eq = _mm256_cmpeq_epi32(_mm256_loadu_si256((const __m256i *)ids), vTarget);
+	return _mm256_movemask_ps(_mm256_castsi256_ps(eq));
+}
+
 void highlightTaskFunctionV2(void *arg) {
 	highlightTask *task = (highlightTask *)arg;
 	int rowStart = task->rowStart;
@@ -148,9 +153,7 @@ void highlightTaskFunctionV2(void *arg) {
 		int base = row * imageWidth;
 		int col = 0;
 		for (; col + 8 <= imageWidth; col += 8) {
-			__m256i ids = _mm256_loadu_si256((__m256i *)&objectIdBuffer[base + col]);
-			__m256i eq = _mm256_cmpeq_epi32(ids, vTarget);
-			int mask = _mm256_movemask_ps(_mm256_castsi256_ps(eq));
+			int mask = objectIdMask8(&objectIdBuffer[base + col], vTarget);
 			if (!mask) continue; // none of the 8 match, skip
 
 			// process only matching pixels
@@ -215,8 +218,7 @@ void highlightTaskFunctionEdge(void *arg) {
 		int base = row * imageWidth;
 		int col = 0;
 		for (; col + 8 <= imageWidth; col += 8) {
-			__m256i ids = _mm256_loadu_si256((__m256i *)&objectIdBuffer[base + col]);
-			int mask = _mm256_movemask_ps(_mm256_castsi256_ps(_mm256_cmpeq_epi32(ids, vTarget)));
+			int mask = objectIdMask8(&objectIdBuffer[base + col], vTarget);
 			if (!mask) continue; // no pixel of this group belongs to the selected object
 
 			while (mask) {

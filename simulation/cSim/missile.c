@@ -64,6 +64,16 @@ static float finCl(float cnAlpha, float deflection, float maxDeg) {
 	return fmaxf(-MISSILE_CL_MAX, fminf(MISSILE_CL_MAX, cl));
 }
 
+// Normalized rate: a full deflection spans +/-maxDeg.
+static void slewActuators(Missile *m, float deltaTime) {
+	m->frontPitchAct = slewTo(m->frontPitchAct, m->frontPitch, m->spec.frontRateDeg / fmaxf(m->spec.frontMaxDeg, 1.0f) * deltaTime);
+	m->frontYawAct = slewTo(m->frontYawAct, m->frontYaw, m->spec.frontRateDeg / fmaxf(m->spec.frontMaxDeg, 1.0f) * deltaTime);
+	m->backPitchAct = slewTo(m->backPitchAct, m->backPitch, m->spec.backRateDeg / fmaxf(m->spec.backMaxDeg, 1.0f) * deltaTime);
+	m->backYawAct = slewTo(m->backYawAct, m->backYaw, m->spec.backRateDeg / fmaxf(m->spec.backMaxDeg, 1.0f) * deltaTime);
+	m->thrustPitchAct = slewTo(m->thrustPitchAct, m->thrustPitch, m->spec.tvcRateDeg / fmaxf(m->spec.tvcMaxDeg, 1.0f) * deltaTime);
+	m->thrustYawAct = slewTo(m->thrustYawAct, m->thrustYaw, m->spec.tvcRateDeg / fmaxf(m->spec.tvcMaxDeg, 1.0f) * deltaTime);
+}
+
 int missileLoadBin(Missile *m, const char *path, float3 position, float3 velocity) {
 	MissileSpec spec;
 	int err = loadMissileBin(&spec, path);
@@ -104,13 +114,7 @@ int missileStep(Missile *m, float3 targetPosition, float3 targetVelocity, float 
 		return 0;
 	}
 
-	// Normalized rate: a full deflection spans +/-maxDeg.
-	m->frontPitchAct = slewTo(m->frontPitchAct, m->frontPitch, m->spec.frontRateDeg / fmaxf(m->spec.frontMaxDeg, 1.0f) * deltaTime);
-	m->frontYawAct = slewTo(m->frontYawAct, m->frontYaw, m->spec.frontRateDeg / fmaxf(m->spec.frontMaxDeg, 1.0f) * deltaTime);
-	m->backPitchAct = slewTo(m->backPitchAct, m->backPitch, m->spec.backRateDeg / fmaxf(m->spec.backMaxDeg, 1.0f) * deltaTime);
-	m->backYawAct = slewTo(m->backYawAct, m->backYaw, m->spec.backRateDeg / fmaxf(m->spec.backMaxDeg, 1.0f) * deltaTime);
-	m->thrustPitchAct = slewTo(m->thrustPitchAct, m->thrustPitch, m->spec.tvcRateDeg / fmaxf(m->spec.tvcMaxDeg, 1.0f) * deltaTime);
-	m->thrustYawAct = slewTo(m->thrustYawAct, m->thrustYaw, m->spec.tvcRateDeg / fmaxf(m->spec.tvcMaxDeg, 1.0f) * deltaTime);
+	slewActuators(m, deltaTime);
 
 	// Propellant burns evenly over the total motor time; stages schedule thrust.
 	while (m->stage < m->spec.stageCount && m->stageTime >= m->spec.stages[m->stage].burnTime) {
