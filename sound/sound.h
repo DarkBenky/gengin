@@ -98,9 +98,6 @@ static void compute3dSound(SoundObject *obj, float3 listenerPosition, float3 lis
 	float up = Float3_Dot(direction, listenerUp);
 	float azimuth = atan2f(right, forward);
 	float pan = clamp(azimuth / M_PI, -1.0f, 1.0f);
-	float theta = (pan + 1.0f) * (M_PI / 4.0f);
-	float leftVolume = cosf(theta);
-	float rightVolume = sinf(theta);
 
 	float behindAmount = clamp(-forward, 0.0f, 1.0f);
 	float belowAmount = clamp(-up, 0.0f, 1.0f);
@@ -109,7 +106,7 @@ static void compute3dSound(SoundObject *obj, float3 listenerPosition, float3 lis
 	volume *= directivity;
 
 	cs_sound_set_volume(obj->sound, volume);
-	cs_sound_set_pan_ex(obj->sound, leftVolume, rightVolume);
+	cs_sound_set_pan(obj->sound, (pan + 1.0f) * 0.5f);
 
 	// TODO: Implement Doppler effect based on relative velocity between listener and sound source
 }
