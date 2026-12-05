@@ -40,12 +40,18 @@ static int parseLetterIndex(const char *filename) {
 	return -1;
 }
 
+// The defer macro stores the callback as void (*)(void *), so fclose needs a
+// wrapper: calling it through an incompatible function pointer is undefined.
+static void closeFileDefer(void *handle) {
+	fclose(handle);
+}
+
 static Tile loadLetterTile(const char *path) {
 	Tile tile = {0};
 
 	FILE *file = fopen(path, "rb");
 	if (!file) return tile;
-	defer(fclose, file);
+	defer(closeFileDefer, file);
 
 	uint32 width = 0;
 	uint32 height = 0;
