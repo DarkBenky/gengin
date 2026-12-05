@@ -274,7 +274,7 @@ CONV_TILE_SLICE = 4         # channel quads staged per pass
 CONV_TILE_LOCAL_MAX = 3072  # float4 of __local one block may take (48 KB on this driver)
 CONV_TILE_GROUPS_MIN = 32   # below this the tile's halo re-reads outweigh the shared loads
 CONV_TILE_BLOCKS_MIN = 96   # work groups that fill the device: 3 blocks per SM here
-CONV_TILE_SPLIT_PIXELS = 4096  # below this map size a narrower tile costs more halo than it buys
+CONV_TILE_SPLIT_PIXELS = 1024  # below this map size a narrower tile costs more halo than it buys
 
 
 def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
