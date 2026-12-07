@@ -44,6 +44,12 @@ static int clipScaledTile(Tile tile, int dstWidth, int dstHeight, int x, int y, 
 	return scaledW > 0 && scaledH > 0;
 }
 
+static inline uint32 tilePixelScaled(Tile tile, const TileClip *clip, int row, int col, float scaleX, float scaleY) {
+	int srcCol = clip->srcX + (int)(col / scaleX);
+	int srcRow = clip->srcY + (int)(row / scaleY);
+	return tile.pixels[srcRow * tile.width + srcCol];
+}
+
 static int clipTile(Tile tile, int dstWidth, int dstHeight, int x, int y, TileClip *clip) {
 	int srcX = 0;
 	int srcY = 0;
@@ -93,11 +99,9 @@ void drawTileScaled(uint32 *dst, int dstWidth, int dstHeight, Tile tile, int x, 
 	if (!clipScaledTile(tile, dstWidth, dstHeight, x, y, scaleX, scaleY, &clip)) return;
 
 	for (int row = 0; row < clip.height; row++) {
-		for (int col = 0; col < clip.width; col++) {
-			int srcCol = clip.srcX + (int)(col / scaleX);
-			int srcRow = clip.srcY + (int)(row / scaleY);
-			dst[(clip.dstY + row) * dstWidth + (clip.dstX + col)] = tile.pixels[srcRow * tile.width + srcCol];
-		}
+		for (int col = 0; col < clip.width; col++)
+			dst[(clip.dstY + row) * dstWidth + (clip.dstX + col)] =
+				tilePixelScaled(tile, &clip, row, col, scaleX, scaleY);
 	}
 }
 
@@ -120,9 +124,7 @@ void drawTileColorScaled(uint32 *dst, int dstWidth, int dstHeight, Tile tile, in
 
 	for (int row = 0; row < clip.height; row++) {
 		for (int col = 0; col < clip.width; col++) {
-			int srcCol = clip.srcX + (int)(col / scaleX);
-			int srcRow = clip.srcY + (int)(row / scaleY);
-			uint32 src = tile.pixels[srcRow * tile.width + srcCol];
+			uint32 src = tilePixelScaled(tile, &clip, row, col, scaleX, scaleY);
 			if (src != 0x00000000)
 				dst[(clip.dstY + row) * dstWidth + (clip.dstX + col)] = color;
 		}
@@ -135,9 +137,7 @@ void drawTileColorScaledHdr(float3 *dst, int dstWidth, int dstHeight, Tile tile,
 
 	for (int row = 0; row < clip.height; row++) {
 		for (int col = 0; col < clip.width; col++) {
-			int srcCol = clip.srcX + (int)(col / scaleX);
-			int srcRow = clip.srcY + (int)(row / scaleY);
-			uint32 src = tile.pixels[srcRow * tile.width + srcCol];
+			uint32 src = tilePixelScaled(tile, &clip, row, col, scaleX, scaleY);
 			if (src != 0x00000000)
 				dst[(clip.dstY + row) * dstWidth + (clip.dstX + col)] = color;
 		}
