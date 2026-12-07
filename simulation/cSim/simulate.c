@@ -392,7 +392,7 @@ void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 		&plane->leftElevator,
 		&plane->rightElevator,
 	};
-	for (int i = 0; i < 11; i++)
+	for (int i = 0; i < (int)(sizeof(allSurfaces) / sizeof(allSurfaces[0])); i++)
 		stepSurface(allSurfaces[i], deltaTime);
 
 	// Orientation frame from the carried body frame + bank angle.
@@ -561,7 +561,7 @@ void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 		&plane->leftElevator,
 		&plane->rightElevator,
 	};
-	for (int i = 0; i < 7; i++) {
+	for (int i = 0; i < (int)(sizeof(hSurf) / sizeof(hSurf[0])); i++) {
 		float lift, drag;
 		calcForceMagnitudes(hSurf[i], q, mach, aoa_deg + hSurf[i]->rotationAngle, &lift, &drag);
 		totalLift += lift;
@@ -570,7 +570,7 @@ void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 
 	// Vertical surfaces: sideslip + surface deflection angle.
 	Surface *vSurf[] = {&plane->verticalStabilizer, &plane->rudder};
-	for (int i = 0; i < 2; i++) {
+	for (int i = 0; i < (int)(sizeof(vSurf) / sizeof(vSurf[0])); i++) {
 		float lift, drag;
 		calcForceMagnitudes(vSurf[i], q, mach, sideslip_deg + vSurf[i]->rotationAngle, &lift, &drag);
 		totalLateral -= lift;
