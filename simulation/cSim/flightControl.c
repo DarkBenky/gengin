@@ -32,7 +32,7 @@
 // box-width in the smoothed gradient direction and saturates against the walls;
 // measured on the pinned suite that overshoot costs control effort (the walk
 // ends ~2x farther from neutral than the loss minimum) and slightly worse miss.
-// 0.91 -> 0.56 of the box, closer to the loss minimum.
+// 0.91 -> 0.44 of the box with the 0.04 initial step, closer to the loss minimum.
 // SEARCH_MIN_TAIL_WALK stops the walk once the *remaining* travel budget
 // learningRate/(1-SEARCH_STEP_DECAY) is below this value.  The pre-warm-start
 // walk used 0.004 (53 iterations); with a warm-started walk the miss/cost trade
@@ -51,7 +51,7 @@
 #define SEARCH_STEP_DECAY 0.91f
 #define SEARCH_MIN_TAIL_WALK 0.14f
 #define POLISH_START_STEP 0.1f
-#define POLISH_MIN_STEP 0.00625f
+#define POLISH_MIN_STEP 0.003125f
 #define TARGET_MANOEUVER_ACCEL 20.0f
 // A target slower than this has no lead to fly, so a hard pull only loops the
 // plane off the aim point: the search charges the elevator extra to fly flat.
@@ -450,7 +450,7 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 	float values[3]; // yaw, pitch, roll
 	bankToTurnSeed(ctrl, target, ctrl->targetVelocity, values);
 	float momentumCoefficient = 0.9f;	  // how much of the previous momentum to keep
-	float learningRate = 0.05f;
+	float learningRate = 0.040f;
 	// Finite-difference probe span: below this the two probes differ by less
 	// than the loss's step-to-step noise, so the gradient direction is
 	// noise-driven.
