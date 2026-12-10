@@ -76,7 +76,7 @@ typedef struct {
 } MissileControllerOutput;
 
 // Proportional-navigation command for the point-mass missile model.
-float3 missileGuidanceAccel(float3 position, float3 velocity, float3 targetPosition, float3 targetVelocity, float3 targetAccel, float pnGain);
+float3 missileGuidanceAccel(float3 position, float3 velocity, float3 targetPosition, float3 targetVelocity, float3 targetAccel, float pnGain, int finOnly);
 
 // Missile controller; deflections come back in 01 units.
 MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targetPosition, float3 targetVelocity, float deltaTime);
