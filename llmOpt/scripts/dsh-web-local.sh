@@ -64,7 +64,10 @@ for m in (d.get("data") or []) + (d.get("models") or []):
         break
 ' 2>/dev/null || true
 }
-endpoint_ready() { curl -fsS --max-time 5 -o /dev/null "$BASE_URL/models" 2>/dev/null; }
+# /health is static in the router; /models proxies to a backend and can block
+# for its whole timeout while a local model is loading, which used to stall
+# startup until DSH_WEB_WAIT_SECONDS ran out.
+endpoint_ready() { curl -fsS --max-time 5 -o /dev/null "$ROUTER_ROOT/health" 2>/dev/null; }
 
 MODEL_ID="${1:-}"
 [[ -n "$MODEL_ID" ]] || MODEL_ID="$(discover_model)"
@@ -140,6 +143,90 @@ cat > "$PATCH_FILE" <<YAML
           - id: nemotron-bolt-e4b
             name: Ornith-1.5-9B + LoRA v2 (local small)
             contextWindow: 262144
+            maxTokens: 65536
+            input: [text]
+      local-gengin-qwen4:
+        apiKeyEnv: LOCAL_LLM_KEY
+        api: openai-completions
+        baseURL: $ROUTER_ROOT/qwen4/v1
+        displayName: Local models - qwen4
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        models:
+          - id: qwen4-35b-a3b
+            name: Qwen4-35B-A3B (local qwen4)
+            contextWindow: 262144
+            maxTokens: 65536
+            input: [text]
+      openrouter-hy4:
+        apiKeyEnv: LOCAL_LLM_KEY
+        api: openai-completions
+        baseURL: $ROUTER_ROOT/hy4/api/v1
+        displayName: OpenRouter - HY4
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        models:
+          - id: tencent/hy4-flash
+            name: Tencent HY4-Flash
+            contextWindow: 1048576
+            maxTokens: 65536
+            input: [text]
+      openrouter-hy4-floor:
+        apiKeyEnv: LOCAL_LLM_KEY
+        api: openai-completions
+        baseURL: $ROUTER_ROOT/hy4/api/floor/v1
+        displayName: OpenRouter - HY4
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        models:
+          - id: tencent/hy4-flash:floor
+            name: Tencent HY4-Flash Floor
+            contextWindow: 1048576
+            maxTokens: 65536
+            input: [text]
+      openrouter-glm:
+        apiKeyEnv: LOCAL_LLM_KEY
+        api: openai-completions
+        baseURL: $ROUTER_ROOT/glm5.3/api/v1
+        displayName: OpenRouter - GLM
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        models:
+          - id: z-ai/glm-5.3-flash
+            name: GLM-5.3-Flash
+            contextWindow: 1048576
+            maxTokens: 65536
+            input: [text]
+      openrouter-glm-floor:
+        apiKeyEnv: LOCAL_LLM_KEY
+        api: openai-completions
+        baseURL: $ROUTER_ROOT/glm5.3/api/floor/v1
+        displayName: OpenRouter - GLM
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        models:
+          - id: z-ai/glm-5.3-flash:floor
+            name: GLM-5.3-Flash Floor
+            contextWindow: 1048576
+            maxTokens: 65536
+            input: [text]
+      openrouter-luna:
+        apiKeyEnv: LOCAL_LLM_KEY
+        api: openai-completions
+        baseURL: $ROUTER_ROOT/luna/api/floor/v1
+        displayName: OpenRouter - Luna
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        models:
+          - id: openai/gpt-6-luna:floor
+            name: GPT-6-Luna Floor
+            contextWindow: 1048576
             maxTokens: 65536
             input: [text]
 - id: agent-default-model
