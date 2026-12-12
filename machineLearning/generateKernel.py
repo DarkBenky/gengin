@@ -2514,13 +2514,21 @@ def globalAvgPlan(width, height, channels):
 
 
 def generateKernelGlobalAvg(width, height, channels):
-    """out[c] = mean over all pixels of channel c: [H, W, C] -> [C]."""
+    """out[c] = mean over all pixels of channel c: [H, W, C] -> [C].
+
+    The vectorised plan keeps a float4 accumulator along the channel axis, so the
+    four components are four different channels: they are reduced separately
+    (lanes 0..lanes-1 hold component 0, +lanes component 1, and so on) instead of
+    being summed together.
+    """
     if min(width, height, channels) < 1:
         raise ValueError("width, height and channels must be >= 1")
 
     name = globalAvgKernelName(width, height, channels)
     groups, vec, lanes = globalAvgPlan(width, height, channels)
     pixels = width * height
+    comps = 4 if vec else 1
+    meanDiv = float(pixels)
 
     out = []
     out.append("// ---------------------------------------------------------------------------")
@@ -2535,7 +2543,7 @@ def generateKernelGlobalAvg(width, height, channels):
     out.append("    __global const float* input,")
     out.append("    __global float* output)")
     out.append("{")
-    out.append(f"    __local float part[{lanes}];")
+    out.append(f"    __local float part[{comps * lanes}];")
     out.append(f"    const int cq = get_global_id(0) / {lanes};")
     out.append("    const int lid = get_local_id(0);")
     out.append("")
@@ -2543,26 +2551,39 @@ def generateKernelGlobalAvg(width, height, channels):
         out.append("    float4 a = (float4)(0.0f);")
         out.append(f"    for (int p = lid; p < {pixels}; p += {lanes})")
         out.append(f"        a += *(__global const float4*)(input + p * {channels} + cq * 4);")
-        out.append("    float sum = (a.x + a.y) + (a.z + a.w);")
+        out.append(f"    part[lid] = a.x;")
+        out.append(f"    part[{lanes} + lid] = a.y;")
+        out.append(f"    part[{2 * lanes} + lid] = a.z;")
+        out.append(f"    part[{3 * lanes} + lid] = a.w;")
     else:
         out.append("    float sum = 0.0f;")
         out.append(f"    for (int p = lid; p < {pixels}; p += {lanes})")
         out.append(f"        sum += input[p * {channels} + cq];")
-    out.append("    part[lid] = sum;")
+        out.append("    part[lid] = sum;")
     out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
     if lanes > 1:
         out.append(f"    for (int step = {lanes // 2}; step > 0; step >>= 1)")
         out.append("    {")
-        out.append("        if (lid < step) part[lid] += part[lid + step];")
+        if vec:
+            out.append("        if (lid < step)")
+            out.append("        {")
+            for comp in range(comps):
+                base = comp * lanes
+                out.append(f"            part[{base} + lid] += part[{base} + lid + step];")
+            out.append("        }")
+        else:
+            out.append("        if (lid < step) part[lid] += part[lid + step];")
         out.append("        barrier(CLK_LOCAL_MEM_FENCE);")
         out.append("    }")
-    out.append(f"    const float mean = part[0] / {float(pixels):.1f}f;")
     out.append("    if (lid != 0) return;")
     out.append("")
     if vec:
-        out.append(f"    *(__global float4*)(output + cq * 4) = (float4)(mean);")
+        out.append(f"    *(__global float4*)(output + cq * 4) = (float4)(")
+        for comp in range(comps):
+            sep = "," if comp < comps - 1 else ");"
+            out.append(f"        part[{comp * lanes}] / {meanDiv:.1f}f{sep}")
     else:
-        out.append("    output[cq] = mean;")
+        out.append(f"    output[cq] = part[0] / {meanDiv:.1f}f;")
     out.append("}")
     return "\n".join(out) + "\n"
 
