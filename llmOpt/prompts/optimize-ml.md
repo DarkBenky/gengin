@@ -102,12 +102,15 @@ PR is NOT a candidate:
 - `ml_scenarios()` — every suite, every config id/shape, and whether a baseline
   is pinned for it on this GPU.  Call it first.
 - `ml_bench(suite, reps, configs, kind, capture_baseline)` — the main loop.
-  Suites: `smoke` (4 cheap configs, seconds), `core` (24, the default),
+  Suites: `smoke` (4 cheap configs, seconds), `core` (33, the default),
   `stress` (9 large shapes), `edges` (10 awkward shapes), `chain` (3
   multi-layer graphs), `upscale` (26, pixel shuffle, bilinear upscale and the
   SR net's 128x128 upscaler layers), `srnet` (23, the two SR training nets:
   64->256 scale 4 and 128->256 scale 2 at C=256, plus smaller-HR and C=128
-  variants), `all` (87, every suite merged without duplicates).  Every run regenerates the kernels, compiles
+  variants), `all` (96, every suite merged without duplicates).  Layer families:
+  conv, pool (max), avgpool, dense, denseRows (one weight matrix over N rows),
+  softmax, softmaxRows (one row per work group), shuffle, bilinear, chain.
+  Every run regenerates the kernels, compiles
   them, times each config and checks it against `reference.bin`.
   The `summary` field always starts with the correctness block: read it first.
 - `ml_trace(config, reps)` — one config with 50 reps, full row (init ms,

@@ -72,7 +72,10 @@ the fastest free GPU (3090 first) and checks output against a PyTorch oracle bef
 reporting speed — a wrong kernel fails, it is never "fast".
 
     python3 llmOpt/ml_bench.py --list | --suite core [--capture] [--configs conv:w28_h28_c1_k3_n16] [--kind conv]
-    python3 machineLearning/generateKernel.py conv 28 28 1 3 16   # also pool/dense/softmax/pixelshuffle/bilinear
+    python3 llmOpt/ml_bench.py --check-tracked    # tracked .cl/.h vs the generator
+    python3 llmOpt/ml_bench.py --baseline-report  # per-suite pins + orphaned keys
+    python3 machineLearning/generateKernel.py conv 28 28 1 3 16   # also pool/avgpool/dense/denserows/softmax/softmaxrows/pixelshuffle/bilinear
+    bash llmOpt/scripts/ml-verify.sh              # pre-ship gate: syntax, drift, suites, make
 
 Suites: `smoke core stress edges chain upscale srnet all`. Baselines in
 `llmOpt/ml_baseline.json` (gitignored, per suite hash + GPU; capture on a clean tree).

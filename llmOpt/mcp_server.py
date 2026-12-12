@@ -438,12 +438,15 @@ def flight_trace(scenario: str, steps: int = 0, label: str = "",
 def ml_bench(generator: str = "", suite: str = "core", configs: str = "",
              kind: str = "", reps: int = 0, capture_baseline: bool = False) -> str:
     """Run the generated-layer benchmark (machineLearning/generateKernel.py vs a
-    seeded PyTorch reference).  Suites: smoke (4 cheap configs), core (24,
+    seeded PyTorch reference).  Suites: smoke (4 cheap configs), core (33,
     default), stress (9 large shapes), edges (10 awkward ones), chain (3
     multi-layer graphs), upscale (26, pixel shuffle, bilinear upscale and the
     SR net's 128x128 upscaler layers), srnet (23, the two SR upscaler training
     nets: 64->256 scale 4 and 128->256 scale 2 at C=256, plus smaller-HR and
-    C=128 variants), all (87, no duplicates).  Every config is compared against
+    C=128 variants), all (96, no duplicates).  Layer families: conv, pool,
+    avgpool, dense, denseRows (one weight matrix over N rows), softmax,
+    softmaxRows (one row per work group), shuffle, bilinear, chain.  Every
+    config is compared against
     reference.bin before speed is reported; any deviation makes the verdict
     correctness_failure, so fix the math first.  Speed is compared with the
     pinned baseline for this suite and GPU: verdict is baseline_captured when
