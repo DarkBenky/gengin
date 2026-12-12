@@ -84,6 +84,11 @@ def softmax_forward(x):
     return torch.softmax(x, dim=0)
 
 
+def softmax_rows_forward(x, params):
+    """[rows, count] -> [rows, count], normalized along dim=1."""
+    return torch.softmax(x.view(params["rows"], params["count"]), dim=1).reshape(-1)
+
+
 def run_layer(layer, x, weights, bias):
     """Returns the layer output as a flat float32 tensor (accumulate is added by the caller)."""
     kind = layer["kind"]
@@ -101,6 +106,8 @@ def run_layer(layer, x, weights, bias):
         return dense_rows_forward(x, weights, bias, params, act).reshape(-1)
     if kind == "softmax":
         return softmax_forward(x)
+    if kind == "softmaxRows":
+        return softmax_rows_forward(x, params)
     if kind == "shuffle":
         return pixel_shuffle_forward(x, params)
     if kind == "bilinear":
@@ -123,6 +130,8 @@ def make_input(kind, params, gen):
         count = params["rows"] * params["inputFloats"]
     elif kind == "softmax":
         count = params["count"]
+    elif kind == "softmaxRows":
+        count = params["rows"] * params["count"]
     elif kind == "shuffle":
         count = (params["width"] * params["height"] * params["channels"] *
                  params["upscale"] ** 2)

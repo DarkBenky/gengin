@@ -131,6 +131,15 @@ def softmax(count, seed=None, absTol=None, relTol=None, inputScale=None):
             "accumulate": 0, "seed": seed, "absTol": absTol, "relTol": relTol}
 
 
+def softmaxRows(rows, count, seed=None, absTol=None, relTol=None, inputScale=None):
+    """torch.softmax(x, dim=1) on a [rows, count] tensor."""
+    params = {"rows": rows, "count": count}
+    if inputScale is not None:
+        params["inputScale"] = inputScale
+    return {"kind": "softmaxRows", "params": params, "activation": ACTIVATIONS["none"],
+            "accumulate": 0, "seed": seed, "absTol": absTol, "relTol": relTol}
+
+
 def shuffle(width, height, channels, upscale=2, seed=None, absTol=None, relTol=None):
     """torch.nn.PixelShuffle(upscale): (H,W,C*r^2) -> (H*r,W*r,C), channels-last."""
     return {"kind": "shuffle",
@@ -171,6 +180,8 @@ def config_id(spec):
                  "o%d" % params["outputFloats"]]
     elif kind == "softmax":
         parts = ["n%d" % params["count"]]
+    elif kind == "softmaxRows":
+        parts = ["m%d" % params["rows"], "n%d" % params["count"]]
     elif kind in ("shuffle", "bilinear"):
         parts = ["w%d" % params["width"], "h%d" % params["height"],
                  "c%d" % params["channels"], "r%d" % params["upscale"]]
@@ -206,6 +217,8 @@ def _layer_tag(layer):
     if kind == "bilinear":
         return "bl%dx%dx%dr%d" % (params["width"], params["height"],
                                   params["channels"], params["upscale"])
+    if kind == "softmaxRows":
+        return "sr%dx%d" % (params["rows"], params["count"])
     return "s%d" % params["count"]
 
 
@@ -224,6 +237,8 @@ def layer_output_floats(spec):
         return params["rows"] * params["outputFloats"]
     if kind == "softmax":
         return params["count"]
+    if kind == "softmaxRows":
+        return params["rows"] * params["count"]
     if kind in ("shuffle", "bilinear"):
         return ((params["width"] * params["upscale"]) * (params["height"] * params["upscale"]) *
                 params["channels"])
@@ -239,6 +254,8 @@ def layer_input_floats(spec):
         return params["rows"] * params["inputFloats"]
     if kind == "softmax":
         return params["count"]
+    if kind == "softmaxRows":
+        return params["rows"] * params["count"]
     if kind == "shuffle":
         r = params["upscale"]
         return params["width"] * params["height"] * params["channels"] * r * r
@@ -299,6 +316,10 @@ def config_work(spec):
         rows, i, o = params["rows"], params["inputFloats"], params["outputFloats"]
         flops = 2.0 * rows * i * o
         bytes_ = 4.0 * (rows * i + o * i + o + rows * o)
+    elif kind == "softmaxRows":
+        n = params["rows"] * params["count"]
+        flops = 4.0 * n
+        bytes_ = 4.0 * (2 * n)
     elif kind == "shuffle":
         w, h, c, r = (params["width"], params["height"], params["channels"],
                       params["upscale"])
@@ -357,6 +378,9 @@ SUITES = {
         denseRows(1, 157, 13, act="sigmoid"),
         softmax(10),
         softmax(100),
+        softmaxRows(8, 10),
+        softmaxRows(32, 1000, inputScale=100.0, absTol=1e-3, relTol=1e-3),
+        softmaxRows(1, 4096),
     ],
     "stress": [
         conv(512, 512, 8, 9, 1, act="none"),
@@ -564,6 +588,9 @@ def _helper_names(spec):
         return ("KGenDenseRows_m%d_i%d_o%d" % (params["rows"], params["inputFloats"],
                                                params["outputFloats"]),
                 "KGENDR_%s_WEIGHT_FLOATS" % tag, "KGENDR_%s_BIAS_FLOATS" % tag)
+    if kind == "softmaxRows":
+        return ("KGenSoftmaxRows_m%d_n%d" % (params["rows"], params["count"]),
+                None, None)
     if kind == "shuffle":
         return ("KGenPixelShuffle_w%d_h%d_c%d_r%d" % (params["width"], params["height"],
                                                        params["channels"], params["upscale"]),
@@ -590,6 +617,8 @@ def _generator_args(spec):
     elif kind == "denseRows":
         args = ["denserows", str(params["rows"]), str(params["inputFloats"]),
                 str(params["outputFloats"])]
+    elif kind == "softmaxRows":
+        args = ["softmaxrows", str(params["rows"]), str(params["count"])]
     elif kind == "shuffle":
         args = ["pixelshuffle", str(params["width"]), str(params["height"]),
                 str(params["channels"]), str(params["upscale"])]
@@ -640,6 +669,7 @@ def write_shim(configs):
             struct = {"conv": "KGenConvLayer", "pool": "KGenPoolLayer",
                       "dense": "KGenDenseLayer", "denseRows": "KGenDenseRowsLayer",
                       "softmax": "KGenSoftmaxLayer",
+                      "softmaxRows": "KGenSoftmaxRowsLayer",
                       "shuffle": "KGenPixelShuffleLayer",
                       "bilinear": "KGenBilinearLayer"}[layer["kind"]]
             var = "s%d_%d" % (index, li)
@@ -913,7 +943,7 @@ def save_baseline(suite_key, generator, doc):
 
 def _family(kind):
     return kind if kind in ("conv", "pool", "dense", "denseRows", "softmax",
-                            "shuffle", "bilinear", "chain") else "other"
+                            "softmaxRows", "shuffle", "bilinear", "chain") else "other"
 
 
 # ---------------------------------------------------------------------------
@@ -1185,6 +1215,8 @@ def _trackedBlockArgs(cl_path):
                     fields["outputFloats"]]
         elif name.startswith("cnn2dDense"):
             argv = ["dense", fields["inputFloats"], fields["outputFloats"]]
+        elif name.startswith("cnn2dSoftmaxRows"):
+            argv = ["softmaxrows", fields["rows"], fields["count"]]
         elif name.startswith("cnn2dSoftmax"):
             argv = ["softmax", fields["count"]]
         elif name.startswith("cnn2dPixelShuffle"):
