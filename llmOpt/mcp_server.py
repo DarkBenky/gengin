@@ -501,7 +501,9 @@ def ml_model_parity(model: str = "demo", reps: int = 10) -> str:
     oracle over the spec, and the generated kernels.  `translationMaxAbs` is
     module-vs-oracle (it must be ~0; otherwise the spec does not describe the
     model), and `gpu.maxAbs` is oracle-vs-kernels.  Models: demo (conv, pool,
-    conv, pool, dense, dense) and srtail (conv, conv, conv, pixel shuffle).
+    conv, pool, dense, dense), srtail (conv, conv, conv, pixel shuffle) and
+    attn (conv, dense, causal attention, dense; keys and values are free
+    parameters so they can occupy the kernel's weight and bias slots).
     This is the only tool that validates a GRAPH rather than one kernel, so run
     it after any change that touches chaining, layout or element counts."""
     return json.dumps(_main.mlModelParity(model, reps=reps), indent=2)

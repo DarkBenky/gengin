@@ -83,6 +83,34 @@ class SrTailNet(nn.Module):
         return F.pixel_shuffle(y, self.scale)
 
 
+class AttnNet(nn.Module):
+    """conv -> project to `rows` query vectors -> causal attention -> head.
+
+    Keys and values are free parameters instead of projections: the generated
+    kernel takes them as its weight/bias slots, and parity is a numeric check,
+    not an architecture one.
+    """
+
+    def __init__(self, channels=3, size=8, rows=4, dim=16):
+        super().__init__()
+        self.conv = nn.Conv2d(channels, 16, 3, padding=1)
+        self.proj = nn.Linear(16 * size * size, rows * dim)
+        self.keys = nn.Parameter(torch.zeros(rows, dim))
+        self.values = nn.Parameter(torch.zeros(rows, dim))
+        self.head = nn.Linear(rows * dim, 8)
+        self.register_buffer("mask", torch.triu(torch.ones(rows, rows, dtype=torch.bool),
+                                                diagonal=1))
+        self.rows, self.dim = rows, dim
+
+    def forward(self, x):
+        y = F.relu(self.conv(x))
+        q = self.proj(y.permute(0, 2, 3, 1).contiguous().view(x.shape[0], -1))
+        q = q.view(-1, self.rows, self.dim)
+        scores = (q @ self.keys.t()) / (self.dim ** 0.5)
+        scores = scores.masked_fill(self.mask, float("-inf"))
+        return self.head((torch.softmax(scores, dim=2) @ self.values).reshape(-1))
+
+
 ARCH = {
     "demo": {
         "module": lambda: DemoNet(),
@@ -116,6 +144,21 @@ ARCH = {
                                         "filterSize": 3, "filters": 12}, "activation": 3},
             {"kind": "shuffle", "params": {"width": 16, "height": 16, "channels": 3,
                                            "upscale": 2}, "activation": 3},
+        ],
+    },
+    "attn": {
+        "module": lambda: AttnNet(),
+        "input": (3, 8, 8),
+        "spatialOutput": False,
+        "layers": [
+            {"kind": "conv", "params": {"width": 8, "height": 8, "channels": 3,
+                                        "filterSize": 3, "filters": 16}, "activation": 0},
+            {"kind": "dense", "params": {"inputFloats": 1024, "outputFloats": 64},
+             "activation": 3},
+            {"kind": "attention", "params": {"rows": 4, "dim": 16, "causal": 1},
+             "activation": 3},
+            {"kind": "dense", "params": {"inputFloats": 64, "outputFloats": 8},
+             "activation": 3},
         ],
     },
 }
@@ -178,6 +221,11 @@ def buildWeights(name, module):
         else:
             table[id(layer)] = (child.weight.detach().contiguous(),
                                 child.bias.detach().reshape(-1))
+    # Attention has no nn.Module counterpart in the list above: its K and V are
+    # plain parameters so they can feed the kernel's weight and bias slots.
+    for layer in ARCH[name]["layers"]:
+        if layer["kind"] == "attention":
+            table[id(layer)] = (module.keys.detach(), module.values.detach())
     # One entry per layer, weightless layers included, so the oracle walks the
     # same graph the spec describes.
     return [(layer,) + table.get(id(layer), (None, None)) for layer in ARCH[name]["layers"]]

@@ -124,8 +124,10 @@ PR is NOT a candidate:
 - `ml_model_parity(model, reps)` — a whole GRAPH instead of one kernel: a real
   `nn.Module` and its chain spec are compared three ways (module forward,
   PyTorch oracle over the spec, generated kernels).  Models: `demo` (conv,
-  pool, conv, pool, dense, dense) and `srtail` (conv, conv, conv, pixel
-  shuffle).  `translationMaxAbs` must be ~0 — if it is not, the spec does not
+  pool, conv, pool, dense, dense), `srtail` (conv, conv, conv, pixel
+  shuffle) and `attn` (conv, dense, causal attention, dense - keys and values
+  are free parameters so they can occupy the kernel's weight and bias slots).
+  `translationMaxAbs` must be ~0 - if it is not, the spec does not
   describe the model and the GPU number means nothing.  Run it after any change
   that touches chaining, element counts or layout.
 - `ml_fuzz(kinds, count, seed, reps)` — seeded random shapes per layer kind

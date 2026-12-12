@@ -60,7 +60,7 @@ step "repo build"
 make -j"$(nproc)" >/dev/null || die "make"
 
 step "whole-model parity"
-for model in demo srtail; do
+for model in demo srtail attn; do
   python3 machineLearning/bench/modelParity.py --model "$model" \
     || die "model parity failed for $model"
 done
@@ -69,4 +69,4 @@ step "random shapes"
 python3 machineLearning/bench/fuzz.py --count "${ML_FUZZ_COUNT:-3}" \
   || die "fuzz found a mismatching shape (the replay command is above)"
 
-printf '\n[ml-verify] OK - kernels correct on the suites, both models and the fuzz pass\n'
+printf '\n[ml-verify] OK - kernels correct on the suites, all three models and the fuzz pass\n'
