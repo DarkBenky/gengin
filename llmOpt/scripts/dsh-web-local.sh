@@ -40,7 +40,6 @@ HOST="${DSH_WEB_HOST:-127.0.0.1}"
 # Both override hooks exist for a non-default router location.
 ROUTER_ROOT="${BASE_URL%/v1}"
 DS_BASE_URL="${DSH_WEB_DS_URL:-$ROUTER_ROOT/ds/v1}"
-SMALL_BASE_URL="${DSH_WEB_SMALL_URL:-$ROUTER_ROOT/small/v1}"
 
 if ! command -v dsh >/dev/null 2>&1; then
   echo "error: dsh not installed" >&2
@@ -114,8 +113,10 @@ cat > "$PATCH_FILE" <<YAML
         models:
           - id: qwen3.8-flash-next-iq3_s
             name: Qwen3.8-Flash-Next IQ3_S (local)
+            # the trained ceiling: the GGUF metadata says context_length
+            # 262144 and carries no rope scaling, so this is the whole window
             contextWindow: 262144
-            maxTokens: 16000
+            maxTokens: 65536
             input: [text]
       local-gengin-ds:
         apiKeyEnv: LOCAL_LLM_KEY
@@ -131,20 +132,6 @@ cat > "$PATCH_FILE" <<YAML
             contextWindow: 1048576
             maxTokens: 393216
             input: [text, image]
-      local-gengin-small:
-        apiKeyEnv: LOCAL_LLM_KEY
-        api: openai-completions
-        baseURL: $SMALL_BASE_URL
-        displayName: Local models - small
-        compat:
-          supportsDeveloperRole: false
-          maxTokensField: max_tokens
-        models:
-          - id: nemotron-bolt-e4b
-            name: Ornith-1.5-9B + LoRA v2 (local small)
-            contextWindow: 262144
-            maxTokens: 65536
-            input: [text]
       local-gengin-qwen4:
         apiKeyEnv: LOCAL_LLM_KEY
         api: openai-completions
@@ -156,7 +143,10 @@ cat > "$PATCH_FILE" <<YAML
         models:
           - id: qwen4-35b-a3b
             name: Qwen4-35B-A3B (local qwen4)
-            contextWindow: 262144
+            # fast mode: qwen4 owns the 3090 with --max-context 524288.
+            # shared mode: the 3060 config stays at 262144, so a session
+            # longer than that has to stay in fast mode
+            contextWindow: 524288
             maxTokens: 65536
             input: [text]
       openrouter-hy4:
@@ -275,7 +265,6 @@ export DSH_TELEMETRY_MODE=DISABLED DSH_TELEMETRY_DISABLED=1
 
 echo "dsh web: default 'qwen3.8-flash-next-iq3_s' (router reports '$MODEL_ID') via $BASE_URL"
 echo "models:   deepseek-v4.1-flash-proxy -> $DS_BASE_URL"
-echo "          nemotron-bolt-e4b        -> $SMALL_BASE_URL"
 echo "DSH_HOME: $DSH_DIR   patch: $PATCH_FILE"
 echo "open http://127.0.0.1:$PORT  (Ctrl+C to stop)"
 if [[ "$HOST" != "127.0.0.1" ]]; then

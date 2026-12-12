@@ -182,6 +182,17 @@ local_patch_rows() {
   local reasoning="${5:-}" reasoning_line=""
   [[ "$reasoning" == "ultra" ]] && reasoning="max"
   [[ -n "$reasoning" ]] && reasoning_line="    reasoning: $reasoning"
+  # The model id is 'local-router', which matches no catalog entry, so without
+  # this the client falls back to its default window and the status bar shows
+  # 262k even when the engine serves more. `small` is qwen4 on either card,
+  # `deepseek` is the cloud API, and plain /v1 is the Strata model, whose
+  # trained ceiling is 262144. Window and output budget follow the backend:
+  # the DeepSeek API takes far more output than the local engines do.
+  local ctx=262144 max_tokens=65536
+  case "$LOCAL_BACKEND" in
+    small)    ctx=524288 ;;
+    deepseek) ctx=655360; max_tokens=393216 ;;
+  esac
   cat <<YAML
 - id: llm-pi-ai
   config:
@@ -195,6 +206,8 @@ local_patch_rows() {
           maxTokensField: max_tokens
         models:
           - id: $model
+            contextWindow: $ctx
+            maxTokens: $max_tokens
 - id: agent-default-model
   config:
     provider: local-gengin

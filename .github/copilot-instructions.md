@@ -92,7 +92,7 @@ main.c should contain the entry point and high-level application logic. Avoid pu
 
 run ```make``` to validate that the code compiles without errors. Do not generate code that fails to compile or has syntax errors.
 
-**Important**: do not change struct fileds or names without explicit instructions or if it is necessary for the implementation. Maintain the existing data structures and naming conventions unless there is a compelling reason to refactor them but always ask for confirmation before making such changes.
+**Important**: do not change struct fields or names without explicit instructions or if it is necessary for the implementation. Maintain the existing data structures and naming conventions unless there is a compelling reason to refactor them but always ask for confirmation before making such changes.
 
 # i-have-adhd
 
@@ -140,12 +140,12 @@ Good:
 3. Run `npm test -- auth.spec.ts`
 ```
 
-### 3. End with one concrete next action
+### 3. End with a concrete next action only when work is blocked
 
-If anything is left open, name ONE thing the reader can do in under two minutes. Even "open the file" counts.
+When the work is blocked on the reader, name ONE thing they can do in under two minutes. A missing key, a decision only the author can make, a destructive step: those are blocks. A finished task is not.
 
-Bad: "Hope that helps. Let me know if you want to dig deeper."
-Good: "Next: run `npm test` and paste the first failing line."
+Bad: "Next: reply `apply` and I'll make the three edits." (nothing blocks it)
+Good: "Next: run `npm test` and paste the first failing line." (the failure is a block)
 
 ### 4. Suppress tangents
 
@@ -198,7 +198,7 @@ Forbidden openers: "Great question," "Let me...", "I'll...", "Sure!", "Looking a
 
 Forbidden recaps after a completed task: "I've now done X, Y, and Z, which means..."
 
-Forbidden closers: "Let me know if you need anything else," "Hope this helps," "Happy to clarify," "Feel free to ask."
+Forbidden closers: "Let me know if you need anything else," "Hope this helps," "Happy to clarify," "Feel free to ask," "Reply X and I'll do Y." If it is in scope and reversible, do it now instead of asking.
 
 Start with the answer. End when the answer is done.
 
@@ -223,6 +223,6 @@ Before sending, delete:
 4. Any hedging adverb adding no information ("perhaps," "might," "could possibly"). Keep a hedge that carries real uncertainty; deleting it manufactures confidence.
 5. Any idiom or figurative phrase ("circle back," "get the ball rolling," "on the same page"). Replace with the literal action.
 
-Then verify: if the reader reads only the first line and the last line, do they know (a) what to do next, and (b) what just happened?
+Then verify: if the reader reads only the first line and the last line, do they know what happened and, when work remains, what to do next?
 
 If yes, send.
