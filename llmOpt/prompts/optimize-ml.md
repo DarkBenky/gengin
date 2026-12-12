@@ -198,16 +198,23 @@ training compute — then work the next largest family you can measure:
    Emit a specialized kernel body per case instead of one generic body with
    runtime switches.  This is exactly what `ml_parity` exists to police.
 6. Reduce redundant work in pool/avgpool/globalavg/dense/softmax/softmaxRows/
-   layernorm/affine/embedding/pixel shuffle/bilinear bodies (bounds checks,
+   layernorm/affine/embedding/attention/pixel shuffle/bilinear bodies (bounds
+   checks,
    redundant loads, `exp`/`tanh`/`erf` per element, the second pass a layer-norm
    takes over its row, the four separate channel reductions in global average) —
    cheap kernels, but they are pure generated code and the wins are usually
    simple.
-7. The row-per-work-group kernels (`softmaxRows`, `layernorm`, `globalavg`) all
+7. The row-per-work-group kernels (`softmaxRows`, `layernorm`, `globalavg`, `
+   attention`) all
    reduce in `__local` with a tree whose size is `nextPow2(min(n, 256))`.  For
    short rows that is more lanes than data (a 7-wide row with 8 lanes), so check
    whether a smaller group, a warp-shuffle reduction, or one work item per row
    beats it — `rows` supplies the parallelism, so underusing lanes is cheap.
+8. `attention` writes its scores to a global scratch slice because later passes
+   read lanes' earlier writes, which is why every barrier there fences both
+   local and global memory.  Keeping the scores in `__local` instead of global
+   scratch is the obvious win; a causal row only needs `r+1` of the `rows`
+   scores, so the wasted work grows with `rows`.
 
 Do not re-derive what a previous session already recorded in
 `codebase_context.md`; extend it with your numbers instead.

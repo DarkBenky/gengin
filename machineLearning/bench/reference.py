@@ -116,6 +116,21 @@ def global_avg_forward(x, params):
     return x.view(h, w, c).mean(dim=(0, 1))
 
 
+def attention_forward(q, keys, values, params):
+    """Scaled dot-product attention: softmax(q k^T / sqrt(dim)) v, one sequence.
+
+    `causal` masks keys s > r, i.e. the same upper-triangular mask the kernel gets
+    at generation time.
+    """
+    rows, dim = params["rows"], params["dim"]
+    q_t = q.view(rows, dim)
+    scores = (q_t @ keys.t()) / (float(dim) ** 0.5)
+    if params.get("causal"):
+        mask = torch.triu(torch.ones(rows, rows, dtype=torch.bool), diagonal=1)
+        scores = scores.masked_fill(mask, float("-inf"))
+    return torch.softmax(scores, dim=1) @ values
+
+
 def softmax_forward(x):
     return torch.softmax(x, dim=0)
 
@@ -151,6 +166,8 @@ def run_layer(layer, x, weights, bias):
         return affine_forward(x, weights, bias, params).reshape(-1)
     if kind == "globalavg":
         return global_avg_forward(x, params)
+    if kind == "attention":
+        return attention_forward(x, weights, bias, params).reshape(-1)
     if kind == "softmax":
         return softmax_forward(x)
     if kind == "softmaxRows":
@@ -190,6 +207,8 @@ def make_input(kind, params, gen):
         count = params["rows"] * params["dim"]
     elif kind == "affine":
         count = params["rows"] * params["dim"]
+    elif kind == "attention":
+        count = params["rows"] * params["dim"]
     elif kind == "shuffle":
         count = (params["width"] * params["height"] * params["channels"] *
                  params["upscale"] ** 2)
@@ -220,6 +239,12 @@ def make_weights(kind, params, gen):
         # a folded BatchNorm's scale sits near 1 and its shift near 0
         return (1.0 + torch.randn(params["dim"], generator=gen, dtype=torch.float32) * 0.2,
                 torch.randn(params["dim"], generator=gen, dtype=torch.float32) * 0.2)
+    if kind == "attention":
+        # keys ride in w.bin and values in b.bin: the layer has three inputs and
+        # the shim only has slots for an input, a weight array and a bias array.
+        shape = (params["rows"], params["dim"])
+        return (torch.randn(shape, generator=gen, dtype=torch.float32) * 0.5,
+                torch.randn(shape, generator=gen, dtype=torch.float32) * 0.5)
     return None, None
 
 

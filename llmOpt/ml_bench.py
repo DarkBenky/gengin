@@ -90,7 +90,7 @@ ACTIVATION_NAMES = ("relu", "sigmoid", "tanh", "none", "silu", "gelu")
 
 # Init() arity per kind: 2 = weights + bias, 1 = weights only, 0 = weightless.
 WEIGHT_ARITY = {"conv": 2, "dense": 2, "denseRows": 2, "embedding": 1, "layernorm": 2,
-                "affine": 2}
+                "affine": 2, "attention": 2}
 # Kinds whose Forward takes the manifest scalar as its last argument.
 SCALAR_ARG = {"layernorm"}
 
@@ -189,6 +189,18 @@ def globalavg(width, height, channels, seed=None, absTol=None, relTol=None):
             "absTol": absTol, "relTol": relTol}
 
 
+def attention(rows, dim, causal=0, seed=None, absTol=None, relTol=None):
+    """Scaled dot-product attention over one sequence of `rows` tokens.
+
+    The shim carries one data input and one weight/bias pair, so the queries are
+    the layer input, the keys are its weights and the values are its bias.
+    """
+    return {"kind": "attention",
+            "params": {"rows": rows, "dim": dim, "causal": int(bool(causal))},
+            "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
+            "absTol": absTol, "relTol": relTol}
+
+
 def shuffle(width, height, channels, upscale=2, seed=None, absTol=None, relTol=None):
     """torch.nn.PixelShuffle(upscale): (H,W,C*r^2) -> (H*r,W*r,C), channels-last."""
     return {"kind": "shuffle",
@@ -244,6 +256,10 @@ def config_id(spec):
     elif kind == "globalavg":
         parts = ["w%d" % params["width"], "h%d" % params["height"],
                  "c%d" % params["channels"]]
+    elif kind == "attention":
+        parts = ["m%d" % params["rows"], "d%d" % params["dim"]]
+        if params.get("causal"):
+            parts.append("causal")
     elif kind in ("shuffle", "bilinear"):
         parts = ["w%d" % params["width"], "h%d" % params["height"],
                  "c%d" % params["channels"], "r%d" % params["upscale"]]
@@ -292,6 +308,9 @@ def _layer_tag(layer):
         return "af%dx%d" % (params["rows"], params["dim"])
     if kind == "globalavg":
         return "ga%dx%dx%d" % (params["width"], params["height"], params["channels"])
+    if kind == "attention":
+        return "at%dx%d%s" % (params["rows"], params["dim"],
+                               "c" if params.get("causal") else "")
     return "s%d" % params["count"]
 
 
@@ -323,6 +342,8 @@ def layer_output_floats(spec):
         return params["rows"] * params["dim"]
     if kind == "globalavg":
         return params["channels"]
+    if kind == "attention":
+        return params["rows"] * params["dim"]
     if kind in ("shuffle", "bilinear"):
         return ((params["width"] * params["upscale"]) * (params["height"] * params["upscale"]) *
                 params["channels"])
@@ -345,6 +366,8 @@ def layer_input_floats(spec):
     if kind == "layernorm":
         return params["rows"] * params["dim"]
     if kind == "affine":
+        return params["rows"] * params["dim"]
+    if kind == "attention":
         return params["rows"] * params["dim"]
     if kind == "shuffle":
         r = params["upscale"]
@@ -433,6 +456,11 @@ def config_work(spec):
         out = c
         flops = float(w * h * c)
         bytes_ = 4.0 * (w * h * c + out)
+    elif kind == "attention":
+        rows, d = params["rows"], params["dim"]
+        # q.k^T is rows*rows*d MACs, the weighted sum is rows*rows*d more
+        flops = 4.0 * rows * rows * d + 3.0 * rows * rows
+        bytes_ = 4.0 * (3 * rows * d + rows * rows + rows * d)
     elif kind == "shuffle":
         w, h, c, r = (params["width"], params["height"], params["channels"],
                       params["upscale"])
@@ -508,6 +536,10 @@ SUITES = {
         globalavg(7, 7, 256),
         globalavg(28, 28, 16),
         globalavg(4, 4, 6),
+        attention(8, 16),
+        attention(32, 64),
+        attention(16, 7),
+        attention(24, 32, causal=1),
         softmax(10),
         softmax(100),
         softmaxRows(8, 10),
@@ -771,6 +803,12 @@ def _helper_names(spec):
     if kind == "globalavg":
         return ("KGenGlobalAvg_w%d_h%d_c%d" % (params["width"], params["height"],
                                               params["channels"]), None, None)
+    if kind == "attention":
+        tag = "M%d_D%d" % (params["rows"], params["dim"]) + (
+            "_CAUSAL" if params.get("causal") else "")
+        return ("KGenAttention_m%d_d%d%s" % (params["rows"], params["dim"],
+                                             "_causal" if params.get("causal") else ""),
+                "KGENATTN_%s_K_FLOATS" % tag, "KGENATTN_%s_V_FLOATS" % tag)
     if kind == "shuffle":
         return ("KGenPixelShuffle_w%d_h%d_c%d_r%d" % (params["width"], params["height"],
                                                        params["channels"], params["upscale"]),
@@ -812,6 +850,9 @@ def _generator_args(spec):
     elif kind == "globalavg":
         args = ["globalavg", str(params["width"]), str(params["height"]),
                 str(params["channels"])]
+    elif kind == "attention":
+        args = ["attention", str(params["rows"]), str(params["dim"]),
+                str(int(bool(params.get("causal"))))]
     elif kind == "shuffle":
         args = ["pixelshuffle", str(params["width"]), str(params["height"]),
                 str(params["channels"]), str(params["upscale"])]
@@ -866,6 +907,7 @@ def write_shim(configs):
                       "layernorm": "KGenLayerNormLayer",
                       "affine": "KGenAffineLayer",
                       "globalavg": "KGenGlobalAvgLayer",
+                      "attention": "KGenAttentionLayer",
                       "softmax": "KGenSoftmaxLayer",
                       "softmaxRows": "KGenSoftmaxRowsLayer",
                       "shuffle": "KGenPixelShuffleLayer",
@@ -1161,7 +1203,7 @@ def save_baseline(suite_key, generator, doc):
 def _family(kind):
     return kind if kind in ("conv", "pool", "avgpool", "globalavg", "dense", "denseRows",
                             "softmax", "softmaxRows", "shuffle", "bilinear", "embedding",
-                            "layernorm", "affine", "chain") else "other"
+                            "layernorm", "affine", "attention", "chain") else "other"
 
 
 # ---------------------------------------------------------------------------
@@ -1485,6 +1527,9 @@ def _trackedBlockArgs(cl_path):
             argv = ["affine", fields["rows"], fields["dim"]]
         elif name.startswith("cnn2dGlobalAvg"):
             argv = ["globalavg", fields["width"], fields["height"], fields["channels"]]
+        elif name.startswith("cnn2dAttention"):
+            argv = ["attention", fields["rows"], fields["dim"],
+                    "1" if fields.get("causal") == "1" else "0"]
         else:
             # Silently skipping a block would let refresh drop it from the tracked pair.
             raise RuntimeError("no generator arguments for tracked kernel %s" % name)

@@ -50,6 +50,11 @@ def shapeFor(kind, rng):
     if kind == "globalavg":
         return {"width": rng.randint(1, 40), "height": rng.randint(1, 40),
                 "channels": rng.randint(1, 12)}, act
+    if kind == "attention":
+        # rows=1 has a single score so softmax is exactly 1, dim=1 makes the
+        # scale 1; both are the shapes the reduction is most likely to break on.
+        return {"rows": rng.randint(1, 24), "dim": rng.randint(1, 40),
+                "causal": rng.randint(0, 1)}, act
     if kind == "dense":
         return {"inputFloats": rng.randint(1, 2000),
                 "outputFloats": rng.randint(1, 400)}, act
@@ -148,7 +153,8 @@ def main():
 
 
 KINDS = ("conv", "pool", "avgpool", "globalavg", "dense", "denseRows", "softmax",
-         "softmaxRows", "layernorm", "affine", "embedding", "shuffle", "bilinear")
+         "softmaxRows", "layernorm", "affine", "embedding", "shuffle", "bilinear",
+         "attention")
 
 if __name__ == "__main__":
     sys.exit(main())

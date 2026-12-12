@@ -444,10 +444,12 @@ def ml_bench(generator: str = "", suite: str = "core", configs: str = "",
     shuffle, bilinear upscale and the
     SR net's 128x128 upscaler layers), srnet (23, the two SR upscaler training
     nets: 64->256 scale 4 and 128->256 scale 2 at C=256, plus smaller-HR and
-    C=128 variants), all (115, no duplicates).  Layer families: conv, pool,
+    C=128 variants), all (119, no duplicates).  Layer families: conv, pool,
     avgpool, globalavg, dense, denseRows (one weight matrix over N rows),
     softmax, softmaxRows (one row per work group), layernorm (eps is a runtime
-    scalar), affine (folded BatchNorm), embedding (int32 gather), shuffle,
+    scalar), affine (folded BatchNorm), embedding (int32 gather), attention
+    (keys in the weight slot, values in the bias slot, optional causal mask),
+    shuffle,
     bilinear, chain; activations relu/sigmoid/tanh/silu/gelu/none.  Every
     config is compared against
     reference.bin before speed is reported; any deviation makes the verdict
@@ -515,7 +517,7 @@ def ml_fuzz(kinds: str = "", count: int = 3, seed: int = 12345,
     same seed reproduces the batch.  Use it after a kernel change to catch a
     break the fixed suites happen to miss; `kinds` is a comma separated subset
     (conv,pool,avgpool,globalavg,dense,denseRows,softmax,softmaxRows,
-    layernorm,affine,embedding,shuffle,bilinear)."""
+    layernorm,affine,embedding,shuffle,bilinear,attention)."""
     return json.dumps(_main.mlFuzz(kinds, count=count, seed=seed, reps=reps), indent=2)
 
 

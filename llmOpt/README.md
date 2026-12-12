@@ -77,7 +77,7 @@ reporting speed — a wrong kernel fails, it is never "fast".
     python3 llmOpt/ml_bench.py --baseline-report  # per-suite pins + orphaned keys
     python3 llmOpt/ml_bench.py --spec build/mlbench/spec.json   # a graph outside SUITES
     python3 machineLearning/bench/modelParity.py --model demo     # nn.Module vs kernels, end to end
-    python3 machineLearning/generateKernel.py conv 28 28 1 3 16   # also pool/avgpool/globalavg/dense/denserows/softmax/softmaxrows/pixelshuffle/bilinear/embedding/layernorm/affine
+    python3 machineLearning/generateKernel.py conv 28 28 1 3 16   # also pool/avgpool/globalavg/dense/denserows/softmax/softmaxrows/pixelshuffle/bilinear/embedding/layernorm/affine/attention
     bash llmOpt/scripts/ml-verify.sh              # pre-ship gate: syntax, drift, suites, make
 
 Suites: `smoke core stress edges chain upscale srnet all`. Baselines in
