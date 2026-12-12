@@ -193,13 +193,13 @@ answers); `DSH_WEB_WAIT_SECONDS` controls the retry window:
 Secrets never live in the checkout. Never put the OpenRouter *management* key in
 `llmOpt/.env` on the VM — the agent could mint unlimited keys.
 
-## Tools (36; 37 on local runs)
+## Tools (38; 39 on local runs)
 
 | Group              | Tools |
 |--------------------|-------|
 | Build & profiling  | `git_pull_project`, `build_project`, `make_bench`, `make_flame`, `create_pr`, `bisect_regression` |
 | Flight controller  | `flight_bench`, `flight_scenarios`, `flight_trace` |
-| ML layer kernels   | `ml_bench`, `ml_scenarios`, `ml_trace`, `ml_parity` |
+| ML layer kernels   | `ml_bench`, `ml_scenarios`, `ml_trace`, `ml_parity`, `ml_model_parity`, `ml_fuzz` |
 | Micro-bench        | `create_func_bench`, `run_func_bench`, `run_perf_stat`, `delete_func_bench` |
 | Codegen            | `show_asm`, `compare_asm` |
 | Visual evidence    | `compare_bench_frames`, `compare_images` |

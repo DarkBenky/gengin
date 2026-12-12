@@ -491,6 +491,33 @@ def ml_parity(suite: str = "edges") -> str:
     return json.dumps(_main.mlBench(suite=suite), indent=2)
 
 
+@mcp.tool()
+def ml_model_parity(model: str = "demo", reps: int = 10) -> str:
+    """Run ONE whole-model parity check: a real nn.Module and the equivalent
+    chain spec are compared three ways - the module's forward, the PyTorch
+    oracle over the spec, and the generated kernels.  `translationMaxAbs` is
+    module-vs-oracle (it must be ~0; otherwise the spec does not describe the
+    model), and `gpu.maxAbs` is oracle-vs-kernels.  Models: demo (conv, pool,
+    conv, pool, dense, dense) and srtail (conv, conv, conv, pixel shuffle).
+    This is the only tool that validates a GRAPH rather than one kernel, so run
+    it after any change that touches chaining, layout or element counts."""
+    return json.dumps(_main.mlModelParity(model, reps=reps), indent=2)
+
+
+@mcp.tool()
+def ml_fuzz(kinds: str = "", count: int = 3, seed: int = 12345,
+            reps: int = 5) -> str:
+    """Run the random-shape correctness fuzz: `count` seeded random shapes per
+    layer kind (odd and degenerate sizes, channel counts that are not multiples
+    of four, awkward pool sizes, ...) checked against the PyTorch oracle.  A
+    failure prints the exact config id and leaves the spec file behind, and the
+    same seed reproduces the batch.  Use it after a kernel change to catch a
+    break the fixed suites happen to miss; `kinds` is a comma separated subset
+    (conv,pool,avgpool,globalavg,dense,denseRows,softmax,softmaxRows,
+    layernorm,affine,embedding,shuffle,bilinear)."""
+    return json.dumps(_main.mlFuzz(kinds, count=count, seed=seed, reps=reps), indent=2)
+
+
 _SESSION_STATUSES = ("pr_created", "no_change", "blocked", "failed")
 
 # A no_change with too few measured runs is the failure mode the proxy coach

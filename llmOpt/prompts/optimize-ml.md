@@ -119,6 +119,19 @@ PR is NOT a candidate:
 - `ml_trace(config, reps)` — one config with 50 reps, full row (init ms,
   median/p10/p90 ms, GFLOP/s, GB/s, deviation, first bad element).
 - `ml_parity()` — the `edges` suite; run it before every PR.
+- `ml_model_parity(model, reps)` — a whole GRAPH instead of one kernel: a real
+  `nn.Module` and its chain spec are compared three ways (module forward,
+  PyTorch oracle over the spec, generated kernels).  Models: `demo` (conv,
+  pool, conv, pool, dense, dense) and `srtail` (conv, conv, conv, pixel
+  shuffle).  `translationMaxAbs` must be ~0 — if it is not, the spec does not
+  describe the model and the GPU number means nothing.  Run it after any change
+  that touches chaining, element counts or layout.
+- `ml_fuzz(kinds, count, seed, reps)` — seeded random shapes per layer kind
+  (odd and degenerate sizes, channel counts that are not multiples of four,
+  awkward pool sizes).  A failure names the exact config id and keeps the spec
+  file, and the same seed reproduces the batch.  This is how a specialisation
+  that only breaks on an untested width gets caught; run it on the kinds your
+  change touches, or with no `kinds` for everything.
 - `quick_ask` — cheap Jev decision model (typed answers with probabilities, no
   text).  Use it for narrow judgments over text you provide.  Advisory: it can
   be wrong — check confidence and decide yourself.  Prefer `yes_no`/`choices`;
@@ -130,17 +143,29 @@ before reading speed), `improved`, `regressed`, `same`.  Speed is only called
 better or worse when a config clears its own noise band, so a `same` on a
 1-2% idea means "not measurable on this box" — not "the idea failed".
 
+CORRECTNESS IS THE HARD GATE, SPEED IS THE CLAIM.  A kernel that is fast and
+wrong is a defect, and a verdict of `regressed` on this desktop is often the
+machine (the GPU is shared with a local LLM and the pin was taken on an idle
+card — the summary prints `gpu busy: now X%, baseline Y%`).  Before treating a
+`regressed` as real, re-run the suite; before believing an `improved`, quote
+the correctness block next to it.  `ml_model_parity` and `ml_fuzz` exist for
+the part the fixed suites cannot cover: element counts and layouts that only
+break on shapes nobody pinned.
+
 ## START HERE
 1. `ml_scenarios()` — suites, config ids, baseline state, defaults.
-2. `ml_bench(suite="smoke")`, `ml_bench(suite="core")` and
-   `ml_bench(suite="srnet")` — the reference point.  If a suite has no
-   baseline, say so and capture it once (`capture_baseline=True`) on the clean
-   tree before you change anything.
-3. Read `gengin/machineLearning/generateKernel.py` (`read` on dsh, `read_file`
+2. `ml_model_parity(model="demo")` and `ml_bench(suite="smoke")` — the fastest
+   way to know the tree is sound before you change anything.
+3. `ml_bench(suite="core")` and `ml_bench(suite="srnet")` — the reference
+   point.  If a suite has no baseline, say so and capture it once
+   (`capture_baseline=True`) on the clean tree before you change anything.
+4. Read `gengin/machineLearning/generateKernel.py` (`read` on dsh, `read_file`
    on Hermes) — the emitter you are tuning: `emitConv`, `emitPool`,
-   `emitDense`, `emitSoftmax`,
-   `emitPixelShuffle`, `emitBilinear` and the generation-time shape math around them.
-4. Only then start changing code.
+   `emitAvgPool`, `emitGlobalAvg`, `emitDense`, `emitDenseRows`, `emitSoftmax`,
+   `emitSoftmaxRows`, `emitLayerNorm`, `emitAffine`, `emitEmbedding`,
+   `emitPixelShuffle`, `emitBilinear` and the generation-time shape math around
+   them.
+5. Only then start changing code.
 
 ## CANDIDATE QUEUE (leads, verify before trusting)
 Start with the big `srnet` convs — the 256-channel 3x3 kernels are most of the
@@ -209,29 +234,40 @@ Do not re-derive what a previous session already recorded in
    and the movers, not just the verdict.
 6. `ml_parity()` and, when you touched conv/pool shapes,
    `ml_bench(suite="stress")` and `ml_bench(suite="chain")`.
+7. `ml_fuzz(kinds=<the families you changed>, count=4)` — the fixed suites only
+   cover the shapes somebody pinned, and a specialisation (a float4 path, a
+   tiled body, a split grid) usually breaks on an odd width or channel count
+   first.  A failure prints the exact config id and the seed, so it is directly
+   reproducible.
+8. `ml_model_parity(model="demo")` — a graph, not a kernel.  Run it when the
+   change touches element counts, layouts or chaining; `translationMaxAbs` must
+   stay ~0 (that half is pure Python and only fails if the spec moved).
 
 ### Phase 3 — Keep or revert
-7. Only ship a change that is correct on every suite AND moves the target
+9. Only ship a change that is correct on every suite AND moves the target
    family past its noise band (for the big convs, the `srnet` conv family
    geomean).  A win on one config that costs another family more than its band
    is a regression, not a win.
-8. When a candidate fails, record the numbers and why in `codebase_context.md`
-   (under the ML node map) and revert the generator before the next attempt —
-   the tree must never carry half-finished experiments into a PR.
+10. When a candidate fails, record the numbers and why in `codebase_context.md`
+    (under the ML node map) and revert the generator before the next attempt —
+    the tree must never carry half-finished experiments into a PR.
 
 ### Phase 4 — Ship
-9. Refresh the tracked generator output so the sandbox stays consistent:
-   `python3 gengin/machineLearning/generateKernel.py` (default args write
-   `gengin/machineLearning/ccnKernel2d.cl` and `gengin/machineLearning/kernelGen.h`),
-   then `make -C gengin` must still compile.
-10. Review the whole diff (`git -C gengin diff`) — the last step before the
+11. Refresh the tracked generator output so the sandbox stays consistent:
+    `python3 llmOpt/ml_bench.py --refresh-tracked` re-emits every block the
+    tracked `ccnKernel2d.cl` / `kernelGen.h` carries, using the block list it
+    parses out of the files.  (Do not hand-run the generator: it has no default
+    arguments, and appending a new block can never update an existing one —
+    that is why 27 of 30 blocks were stale before this mode existed.)  Then
+    `make -C gengin` must still compile.
+12. Review the whole diff (`git -C gengin diff`) — the last step before the
     PR, and the last step of every session, even one that ends in `no_change`:
     - remove comments that are not really necessary, commented-out code and
       debug leftovers; what stays must explain WHY, not WHAT;
     - the change must read like the surrounding codebase — style, naming,
       formatting — and every hunk must belong to the change you measured;
     - revert experiment scaffolding before it ships.
-11. `create_pr` with `label="ML Improvements"` (REQUIRED — every PR carries
+13. `create_pr` with `label="ML Improvements"` (REQUIRED — every PR carries
     exactly one category label; ML PRs are always `ML Improvements`), the
     "after" summaries in the body, both before/after
     numbers for the families you moved (quote the `srnet` conv rows when a
@@ -296,9 +332,9 @@ verified, independent changes.
 3. Combine the winners in win order (largest measured win first).  If two
    winners conflict, keep the larger win, note the dropped PR in the body and
    leave it open.
-4. Validate the combined tree: refresh the tracked generator output once
-   (`python3 gengin/machineLearning/generateKernel.py`), `make -C gengin`, then
-   `ml_bench(suite="all")` (plus `ml_parity()` if the batch touched conv/pool).
+4. Validate the combined tree: refresh the tracked generator output
+   (`python3 llmOpt/ml_bench.py --refresh-tracked`), `make -C gengin`, then
+   `ml_bench(suite="all")`, `ml_fuzz(count=4)` and `ml_model_parity()`.
 5. `create_pr(title="consolidate: N verified ML PRs", body=<## Changes table +
    ## Performance vs baseline table + per-PR table: number, title, before/after
    summaries, applied or why not; the combined block; "Supersedes: #a #b ...">,

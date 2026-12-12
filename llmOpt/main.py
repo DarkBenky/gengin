@@ -1134,6 +1134,51 @@ def mlTrace(config, generator="", reps=0):
         return {"summary": "error: %s" % exc, "verdict": "error", "row": None}
 
 
+def _mlTool(scriptName, argv, timeout):
+    """Run one of the bench-side tools and return its JSON report.
+
+    These tools exit non-zero when they FIND something (a mismatch, a failed
+    shape), so the exit code cannot be treated as failure: the report is the
+    answer either way.
+    """
+    script = os.path.join(PROJECT_DIR, "machineLearning", "bench", scriptName)
+    if not os.path.exists(script):
+        return {"summary": "error: %s is missing - the sandbox predates this tool"
+                           % script, "verdict": "error"}
+    result = subprocess.run([sys.executable, script] + argv + ["--json"],
+                            capture_output=True, text=True, errors="replace",
+                            timeout=timeout, cwd=PROJECT_DIR)
+    print("[%s] %s" % (scriptName, " ".join(argv)), file=sys.stderr)
+    start = (result.stdout or "").find("{")
+    if start < 0:
+        return {"summary": "error: the tool produced no JSON", "verdict": "error",
+                "stdout": (result.stdout or "")[-800:],
+                "stderr": (result.stderr or "")[-800:]}
+    try:
+        return json.loads(result.stdout[start:])
+    except ValueError:
+        return {"summary": "error: the tool produced malformed JSON", "verdict": "error",
+                "stdout": result.stdout[-800:]}
+
+
+def mlModelParity(model="demo", reps=10):
+    """Run one whole-model parity check (nn.Module vs the generated kernels)."""
+    report = _mlTool("modelParity.py", ["--model", model, "--reps", str(reps)], 1800)
+    report.setdefault("verdict", "parity" if report.get("gpu", {}).get("ok") else "error")
+    return report
+
+
+def mlFuzz(kinds="", count=3, seed=12345, reps=5):
+    """Run the random-shape correctness fuzz against the generated kernels."""
+    argv = ["--count", str(count), "--seed", str(seed), "--reps", str(reps)]
+    if kinds:
+        argv += ["--kinds", kinds]
+    report = _mlTool("fuzz.py", argv, 3600)
+    if "verdict" not in report:
+        report["verdict"] = "kernel_mismatch" if report.get("failed") else "parity"
+    return report
+
+
 BASELINE_CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "baseline_cache.json")
 
 

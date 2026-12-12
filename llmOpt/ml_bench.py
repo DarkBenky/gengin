@@ -1180,8 +1180,12 @@ def summarize(doc, baseline, generator, previous_hash=None, captured=False):
     bands = {}
     for row in rows:
         old = base.get(row["id"])
-        if old and old.get("medianMs") and row.get("medianMs"):
-            deltas[row["id"]] = (old["medianMs"] - row["medianMs"]) / old["medianMs"] * 100.0
+        # Compare the fastest decile, not the median: contention from another
+        # process on the same card only ever adds time, so p10 approximates the
+        # uncontended cost while the median drifts 10-15% when the memory bus is
+        # shared.  A large memory-bound config is the first to show that drift.
+        if old and old.get("p10Ms") and row.get("p10Ms"):
+            deltas[row["id"]] = (old["p10Ms"] - row["p10Ms"]) / old["p10Ms"] * 100.0
             spread = max(_spread(row), _spread(old))
             bands[row["id"]] = max(3.0, 200.0 * spread)
     families = {}
