@@ -438,7 +438,7 @@ def flight_trace(scenario: str, steps: int = 0, label: str = "",
 def ml_bench(generator: str = "", suite: str = "core", configs: str = "",
              kind: str = "", reps: int = 0, capture_baseline: bool = False) -> str:
     """Run the generated-layer benchmark (machineLearning/generateKernel.py vs a
-    seeded PyTorch reference).  Suites: smoke (4 cheap configs), core (49,
+    seeded PyTorch reference).  Suites: smoke (4 cheap configs), core (53,
     default), stress (9 large shapes), edges (10 awkward ones), chain (6
     multi-layer graphs, three mixing the newer kinds), upscale (26, pixel
     shuffle, bilinear upscale and the

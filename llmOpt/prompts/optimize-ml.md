@@ -102,19 +102,20 @@ PR is NOT a candidate:
 - `ml_scenarios()` — every suite, every config id/shape, and whether a baseline
   is pinned for it on this GPU.  Call it first.
 - `ml_bench(suite, reps, configs, kind, capture_baseline)` — the main loop.
-  Suites: `smoke` (4 cheap configs, seconds), `core` (49, the default),
+  Suites: `smoke` (4 cheap configs, seconds), `core` (53, the default),
   `stress` (9 large shapes), `edges` (10 awkward shapes), `chain` (6
   multi-layer graphs, three of them mixing the newer kinds so their element
   counts are exercised in a graph), `upscale` (26, pixel shuffle, bilinear
   upscale and the
   SR net's 128x128 upscaler layers), `srnet` (23, the two SR training nets:
   64->256 scale 4 and 128->256 scale 2 at C=256, plus smaller-HR and C=128
-  variants), `all` (115, every suite merged without duplicates).  Layer families:
-  conv, pool (max), avgpool, globalavg, dense, denseRows (one weight matrix over
-  N rows), softmax, softmaxRows (one row per work group), layernorm (eps is a
-  runtime scalar), affine (folded BatchNorm), embedding (int32 gather),
-  shuffle, bilinear, chain.  Activations: relu, sigmoid, tanh, silu, gelu,
-  none.
+  variants), `all` (119, every suite merged without duplicates).  Layer
+  families: conv, pool (max), avgpool, globalavg, dense, denseRows (one weight
+  matrix over N rows), softmax, softmaxRows (one row per work group), layernorm
+  (eps is a runtime scalar), affine (folded BatchNorm), embedding (int32
+  gather), attention (keys in the weight slot, values in the bias slot, optional
+  causal mask), shuffle, bilinear, chain.  Activations: relu, sigmoid, tanh,
+  silu, gelu, none.
   Every run regenerates the kernels, compiles
   them, times each config and checks it against `reference.bin`.
   The `summary` field always starts with the correctness block: read it first.
@@ -167,8 +168,8 @@ break on shapes nobody pinned.
    on Hermes) — the emitter you are tuning: `emitConv`, `emitPool`,
    `emitAvgPool`, `emitGlobalAvg`, `emitDense`, `emitDenseRows`, `emitSoftmax`,
    `emitSoftmaxRows`, `emitLayerNorm`, `emitAffine`, `emitEmbedding`,
-   `emitPixelShuffle`, `emitBilinear` and the generation-time shape math around
-   them.
+   `emitAttention`, `emitPixelShuffle`, `emitBilinear` and the generation-time
+   shape math around them.
 5. Only then start changing code.
 
 ## CANDIDATE QUEUE (leads, verify before trusting)
