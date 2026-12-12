@@ -31,6 +31,10 @@ def activation(t, kind):
         return torch.tanh(t)
     if kind == 3:
         return t
+    if kind == 4:
+        return t * torch.sigmoid(t)
+    if kind == 5:
+        return 0.5 * t * (1.0 + torch.erf(t * 0.7071067811865476))
     return torch.clamp(t, min=0.0)
 
 
@@ -88,6 +92,11 @@ def dense_rows_forward(x, w, b, params, act):
     return activation(x.view(params["rows"], params["inputFloats"]) @ w.t() + b, act)
 
 
+def embedding_forward(indices, table, params):
+    """[count] int32 indices -> [count, dim] rows gathered from [vocab, dim]."""
+    return F.embedding(indices.view(params["count"]).long(), table).reshape(-1)
+
+
 def softmax_forward(x):
     return torch.softmax(x, dim=0)
 
@@ -115,6 +124,8 @@ def run_layer(layer, x, weights, bias):
         return dense_forward(x, weights, bias, act)
     if kind == "denseRows":
         return dense_rows_forward(x, weights, bias, params, act).reshape(-1)
+    if kind == "embedding":
+        return embedding_forward(x, weights, params)
     if kind == "softmax":
         return softmax_forward(x)
     if kind == "softmaxRows":
@@ -127,14 +138,21 @@ def run_layer(layer, x, weights, bias):
 
 
 def write_bin(path, tensor):
+    """Raw little-endian bytes; int32 tensors stay int32 (embedding indices)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    raw = tensor if tensor.dtype == torch.int32 else tensor.detach().to(torch.float32)
     with open(path, "wb") as fh:
-        fh.write(tensor.detach().to(torch.float32).contiguous().numpy().tobytes())
+        fh.write(raw.contiguous().numpy().tobytes())
 
 
 def make_input(kind, params, gen):
     """Random input for a layer, scaled by params['inputScale'] when present."""
     scale = float(params.get("inputScale", 1.0))
+    if kind == "embedding":
+        # int32 indices; build_config writes their raw bytes into in.bin, and the
+        # C bench uploads that file verbatim, so the kernel sees real int32 values.
+        return torch.randint(0, params["vocab"], (params["count"],), generator=gen,
+                             dtype=torch.int32)
     if kind == "dense":
         count = params["inputFloats"]
     elif kind == "denseRows":
@@ -161,6 +179,10 @@ def make_weights(kind, params, gen):
         return (torch.randn(params["outputFloats"], params["inputFloats"], generator=gen,
                             dtype=torch.float32) * 0.1,
                 torch.randn(params["outputFloats"], generator=gen, dtype=torch.float32) * 0.1)
+    if kind == "embedding":
+        return (torch.randn(params["vocab"], params["dim"], generator=gen,
+                            dtype=torch.float32) * 0.1,
+                None)
     return None, None
 
 
@@ -186,7 +208,8 @@ def build_config(cfg, data_root):
         if weights is not None:
             suffix = "" if single else str(index)
             write_bin(os.path.join(out_dir, f"w{suffix}.bin"), weights)
-            write_bin(os.path.join(out_dir, f"b{suffix}.bin"), bias)
+            if bias is not None:
+                write_bin(os.path.join(out_dir, f"b{suffix}.bin"), bias)
 
         out = run_layer(layer, state, weights, bias)
         if index + 1 < len(layers):

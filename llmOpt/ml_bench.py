@@ -85,7 +85,11 @@ def run(cmd, cwd=None, timeout=600, check=True):
 # config model
 # ---------------------------------------------------------------------------
 
-ACTIVATIONS = {"relu": 0, "sigmoid": 1, "tanh": 2, "none": 3}
+ACTIVATIONS = {"relu": 0, "sigmoid": 1, "tanh": 2, "none": 3, "silu": 4, "gelu": 5}
+ACTIVATION_NAMES = ("relu", "sigmoid", "tanh", "none", "silu", "gelu")
+
+# Init() arity per kind: 2 = weights + bias, 1 = weights only, 0 = weightless.
+WEIGHT_ARITY = {"conv": 2, "dense": 2, "denseRows": 2, "embedding": 1}
 
 
 def conv(width, height, channels, filterSize, filters=1, act="relu", acc=0, seed=None,
@@ -148,6 +152,13 @@ def softmaxRows(rows, count, seed=None, absTol=None, relTol=None, inputScale=Non
             "accumulate": 0, "seed": seed, "absTol": absTol, "relTol": relTol}
 
 
+def embedding(vocab, dim, count, seed=None, absTol=None, relTol=None):
+    """F.embedding: count int32 indices -> [count, dim] rows of a [vocab, dim] table."""
+    return {"kind": "embedding", "params": {"vocab": vocab, "dim": dim, "count": count},
+            "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
+            "absTol": absTol, "relTol": relTol}
+
+
 def shuffle(width, height, channels, upscale=2, seed=None, absTol=None, relTol=None):
     """torch.nn.PixelShuffle(upscale): (H,W,C*r^2) -> (H*r,W*r,C), channels-last."""
     return {"kind": "shuffle",
@@ -193,6 +204,9 @@ def config_id(spec):
         parts = ["n%d" % params["count"]]
     elif kind == "softmaxRows":
         parts = ["m%d" % params["rows"], "n%d" % params["count"]]
+    elif kind == "embedding":
+        parts = ["v%d" % params["vocab"], "d%d" % params["dim"],
+                 "n%d" % params["count"]]
     elif kind in ("shuffle", "bilinear"):
         parts = ["w%d" % params["width"], "h%d" % params["height"],
                  "c%d" % params["channels"], "r%d" % params["upscale"]]
@@ -200,7 +214,7 @@ def config_id(spec):
         parts = ["-".join(_layer_tag(layer) for layer in spec.get("layers") or [])]
     act = spec.get("activation", 0)
     if act and kind in ("conv", "dense", "denseRows"):
-        parts.append(["relu", "sigmoid", "tanh", "none"][act])
+        parts.append(ACTIVATION_NAMES[act])
     if spec.get("accumulate"):
         parts.append("acc")
     if (spec.get("params") or {}).get("inputScale"):
@@ -233,6 +247,8 @@ def _layer_tag(layer):
                                   params["channels"], params["upscale"])
     if kind == "softmaxRows":
         return "sr%dx%d" % (params["rows"], params["count"])
+    if kind == "embedding":
+        return "e%dx%dx%d" % (params["vocab"], params["dim"], params["count"])
     return "s%d" % params["count"]
 
 
@@ -256,6 +272,8 @@ def layer_output_floats(spec):
         return params["count"]
     if kind == "softmaxRows":
         return params["rows"] * params["count"]
+    if kind == "embedding":
+        return params["count"] * params["dim"]
     if kind in ("shuffle", "bilinear"):
         return ((params["width"] * params["upscale"]) * (params["height"] * params["upscale"]) *
                 params["channels"])
@@ -273,6 +291,8 @@ def layer_input_floats(spec):
         return params["count"]
     if kind == "softmaxRows":
         return params["rows"] * params["count"]
+    if kind == "embedding":
+        return params["count"]
     if kind == "shuffle":
         r = params["upscale"]
         return params["width"] * params["height"] * params["channels"] * r * r
@@ -343,6 +363,10 @@ def config_work(spec):
         n = params["rows"] * params["count"]
         flops = 4.0 * n
         bytes_ = 4.0 * (2 * n)
+    elif kind == "embedding":
+        v, d, n = params["vocab"], params["dim"], params["count"]
+        flops = float(0)  # pure gather: one load and one store per output float
+        bytes_ = 4.0 * (n + v * d + n * d)
     elif kind == "shuffle":
         w, h, c, r = (params["width"], params["height"], params["channels"],
                       params["upscale"])
@@ -378,6 +402,8 @@ SUITES = {
         conv(28, 28, 1, 3, 16, act="none"),
         conv(28, 28, 1, 3, 16, act="sigmoid"),
         conv(28, 28, 1, 3, 16, act="tanh"),
+        conv(28, 28, 1, 3, 16, act="silu"),
+        conv(28, 28, 1, 3, 16, act="gelu"),
         conv(28, 28, 4, 3, 8, act="relu"),
         conv(28, 28, 8, 3, 16, act="relu"),
         conv(28, 28, 3, 5, 4, act="relu"),
@@ -399,9 +425,13 @@ SUITES = {
         dense(128, 10, act="none"),
         dense(4096, 512, act="relu"),
         dense(64, 4096, act="relu"),
+        dense(1568, 128, act="gelu"),
         denseRows(8, 1568, 128, act="relu"),
         denseRows(32, 128, 10, act="none"),
         denseRows(1, 157, 13, act="sigmoid"),
+        embedding(1000, 64, 32),
+        embedding(50, 7, 9),
+        embedding(3, 4, 1),
         softmax(10),
         softmax(100),
         softmaxRows(8, 10),
@@ -621,6 +651,11 @@ def _helper_names(spec):
     if kind == "softmaxRows":
         return ("KGenSoftmaxRows_m%d_n%d" % (params["rows"], params["count"]),
                 None, None)
+    if kind == "embedding":
+        tag = "V%d_D%d_N%d" % (params["vocab"], params["dim"], params["count"])
+        return ("KGenEmbedding_v%d_d%d_n%d" % (params["vocab"], params["dim"],
+                                              params["count"]),
+                "KGENEMBED_%s_TABLE_FLOATS" % tag, None)
     if kind == "shuffle":
         return ("KGenPixelShuffle_w%d_h%d_c%d_r%d" % (params["width"], params["height"],
                                                        params["channels"], params["upscale"]),
@@ -652,6 +687,9 @@ def _generator_args(spec):
                 str(params["outputFloats"])]
     elif kind == "softmaxRows":
         args = ["softmaxrows", str(params["rows"]), str(params["count"])]
+    elif kind == "embedding":
+        args = ["embedding", str(params["vocab"]), str(params["dim"]),
+                str(params["count"])]
     elif kind == "shuffle":
         args = ["pixelshuffle", str(params["width"]), str(params["height"]),
                 str(params["channels"]), str(params["upscale"])]
@@ -702,6 +740,7 @@ def write_shim(configs):
             struct = {"conv": "KGenConvLayer", "pool": "KGenPoolLayer",
                       "avgpool": "KGenAvgPoolLayer",
                       "dense": "KGenDenseLayer", "denseRows": "KGenDenseRowsLayer",
+                      "embedding": "KGenEmbeddingLayer",
                       "softmax": "KGenSoftmaxLayer",
                       "softmaxRows": "KGenSoftmaxRowsLayer",
                       "shuffle": "KGenPixelShuffleLayer",
@@ -718,7 +757,8 @@ def write_shim(configs):
         lines.append("static int init_%d(CL_Context *ctx, const char *clPath, const MlEntry *e) {" % index)
         for li, (layer, prefix, weight_macro, bias_macro, var) in enumerate(states):
             suffix = "" if len(states) == 1 else str(li)
-            if weight_macro:
+            arity = WEIGHT_ARITY.get(layer["kind"], 0)
+            if arity == 2:
                 lines.append("    static float w%d_%d[%s];" % (index, li, weight_macro))
                 lines.append("    static float b%d_%d[%s];" % (index, li, bias_macro))
                 lines.append('    MlLoadFloats(e->dataDir, "w%s.bin", w%d_%d, %s);'
@@ -727,6 +767,12 @@ def write_shim(configs):
                              % (suffix, index, li, bias_macro))
                 lines.append("    %s = %s_Init(ctx, clPath, w%d_%d, b%d_%d);"
                              % (var, prefix, index, li, index, li))
+            elif arity == 1:
+                lines.append("    static float w%d_%d[%s];" % (index, li, weight_macro))
+                lines.append('    MlLoadFloats(e->dataDir, "w%s.bin", w%d_%d, %s);'
+                             % (suffix, index, li, weight_macro))
+                lines.append("    %s = %s_Init(ctx, clPath, w%d_%d);"
+                             % (var, prefix, index, li))
             else:
                 lines.append("    %s = %s_Init(ctx, clPath);" % (var, prefix))
             lines.append("    if (%s.pip.kernel == NULL) return 1;" % var)
@@ -977,7 +1023,8 @@ def save_baseline(suite_key, generator, doc):
 
 def _family(kind):
     return kind if kind in ("conv", "pool", "avgpool", "dense", "denseRows", "softmax",
-                            "softmaxRows", "shuffle", "bilinear", "chain") else "other"
+                            "softmaxRows", "shuffle", "bilinear", "embedding",
+                            "chain") else "other"
 
 
 # ---------------------------------------------------------------------------
@@ -1220,15 +1267,22 @@ def checkTracked(generator=GENERATOR_DEFAULT):
     return report
 
 
+GENERATED_BLOCK_START = re.compile(
+    r"(?m)^// -{10,}\n(?=// \S+ -- generated by generateKernel\.py)")
+
+
 def _generatedBlocks(path):
-    """Banner-headed generated blocks of a .cl/.h, keyed by the banner's head line."""
+    """Banner-headed generated blocks of a .cl/.h, keyed by the banner's head line.
+
+    A block is banner + head + a second banner + the body, so the split anchors on a
+    banner that is immediately followed by a generated head: splitting on any banner
+    line truncates each block to its 3-line header and compares nothing.
+    """
     with open(path) as fh:
         text = fh.read()
     blocks = {}
-    for chunk in re.split(r"(?m)^// -{10,}\n", text)[1:]:
-        head = chunk.split("\n", 1)[0]
-        if "generated by generateKernel.py" in head:
-            blocks[head] = chunk
+    for chunk in GENERATED_BLOCK_START.split(text)[1:]:
+        blocks[chunk.split("\n", 1)[0]] = chunk
     return blocks
 
 
@@ -1262,10 +1316,57 @@ def _trackedBlockArgs(cl_path):
         elif name.startswith("cnn2dBilinear"):
             argv = ["bilinear", fields["width"], fields["height"],
                     fields["channels"], fields["upscale"]]
+        elif name.startswith("cnn2dEmbedding"):
+            argv = ["embedding", fields["vocab"], fields["dim"], fields["count"]]
         else:
-            continue
+            # Silently skipping a block would let refresh drop it from the tracked pair.
+            raise RuntimeError("no generator arguments for tracked kernel %s" % name)
         argv_list.append(argv)
     return argv_list
+
+
+def refreshTracked(generator=GENERATOR_DEFAULT):
+    """Re-emit every generated block of the tracked pair from the generator.
+
+    Generation used to be append-only, so an emitter change left the blocks already
+    on disk stale: the bench kept passing because it regenerates its own copy.  This
+    replays the tracked block list through the generator into scratch files that keep
+    only the hand-written preamble, then swaps the result in.
+    """
+    tracked_cl = rel("machineLearning/ccnKernel2d.cl")
+    tracked_hdr = rel("machineLearning/kernelGen.h")
+    argv_list = _trackedBlockArgs(tracked_cl)
+    if not argv_list:
+        raise RuntimeError("no generated blocks found in %s" % tracked_cl)
+    os.makedirs(WORK_DIR, exist_ok=True)
+    out_cl = os.path.join(WORK_DIR, "refresh.cl")
+    out_hdr = os.path.join(WORK_DIR, "refresh.h")
+    _stripGenerated(tracked_cl, out_cl, keep_marker=None)
+    _stripGenerated(tracked_hdr, out_hdr, keep_marker="#endif // KERNELGEN_H")
+    for argv in argv_list:
+        run([sys.executable, rel(generator)] + argv
+            + ["--out-cl", out_cl, "--out-hdr", out_hdr, "--print-json"], timeout=600)
+    shutil.copyfile(out_cl, tracked_cl)
+    shutil.copyfile(out_hdr, tracked_hdr)
+    return checkTracked(generator)
+
+
+def _stripGenerated(source, target, keep_marker):
+    """Copy `source` to `target` without its generated blocks, keeping the marker tail."""
+    with open(source) as fh:
+        text = fh.read()
+    match = re.search(r"(?m)^// -{10,}\n(?:// \S+ -- generated by generateKernel\.py)", text)
+    if match is None:
+        raise RuntimeError("%s has no generated blocks" % source)
+    head = text[:match.start()].rstrip("\n") + "\n"
+    tail = ""
+    if keep_marker is not None:
+        index = text.rfind(keep_marker)
+        if index < 0:
+            raise RuntimeError("%s has no %r marker" % (source, keep_marker))
+        tail = "\n" + text[index:]
+    with open(target, "w") as fh:
+        fh.write(head + tail)
 
 
 def traceConfig(config, generator=GENERATOR_DEFAULT, reps=0):
@@ -1293,8 +1394,18 @@ def main(argv=None):
                         help="which suites have a usable baseline, and which stored keys are stale")
     parser.add_argument("--check-tracked", action="store_true",
                         help="regenerate the tracked .cl/.h into scratch and diff the generated blocks")
+    parser.add_argument("--refresh-tracked", action="store_true",
+                        help="re-emit every generated block of the tracked .cl/.h from the generator")
     parser.add_argument("--json", action="store_true", help="print the full JSON result")
     args = parser.parse_args(argv)
+
+    if args.refresh_tracked:
+        report = refreshTracked()
+        for line in report["drift"]:
+            print("drift: %s" % line)
+        print("refreshed %d generated blocks, %s"
+              % (report["kernels"], "identical" if report["ok"] else "DRIFT"))
+        return 0 if report["ok"] else 1
 
     if args.check_tracked:
         report = checkTracked()

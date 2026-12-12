@@ -18,6 +18,8 @@ SKELETON_CL = """enum ActivationFunction {
     Sigmoid,
     Tanh,
     None,
+    SiLU,
+    GELU,
 };
 """
 
@@ -26,7 +28,7 @@ SKELETON_H = """#ifndef KERNELGEN_H
 
 #include "../render/gpu/format.h" // CL_Context, CL_Pipeline, CL_Buffer, CL_SetArg*, CL_Dispatch2D
 
-typedef enum { KGEN_RELU = 0, KGEN_SIGMOID = 1, KGEN_TANH = 2, KGEN_NONE = 3 } KGenActivation; // mirrors the enum in ccnKernel2d.cl
+typedef enum { KGEN_RELU = 0, KGEN_SIGMOID = 1, KGEN_TANH = 2, KGEN_NONE = 3, KGEN_SILU = 4, KGEN_GELU = 5 } KGenActivation; // mirrors the enum in ccnKernel2d.cl
 
 typedef struct {
 	CL_Pipeline pip;
@@ -120,6 +122,21 @@ static inline void KGen_MutateWeights(float *weights, int count, float amount) {
 """
 
 _QUIET = False
+
+# One case per ActivationFunction value; every activation-bearing kernel body emits
+# this exact switch so a new activation cannot exist in only some of them.
+ACTIVATION_CASES = (
+    "case ReLU:    value = max(sum, 0.0f); break;",
+    "case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;",
+    "case Tanh:    value = tanh(sum); break;",
+    "case SiLU:    value = sum / (1.0f + exp(-sum)); break;",
+    "case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;",
+    "case None:    value = sum; break;",
+)
+
+
+def activationCases(indent):
+    return [indent + line for line in ACTIVATION_CASES]
 
 
 def announce(message):
@@ -472,10 +489,7 @@ def generateKernelRowBlocked(width, height, channels, filterSize, filters, rows)
             out.append(f"{inner}float value = sum;")
             out.append(f"{inner}switch (activation)")
             out.append(f"{inner}{{")
-            out.append(f"{inner}    case ReLU:    value = max(sum, 0.0f); break;")
-            out.append(f"{inner}    case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;")
-            out.append(f"{inner}    case Tanh:    value = tanh(sum); break;")
-            out.append(f"{inner}    case None:    value = sum; break;")
+            out.extend(activationCases(inner + "    "))
             out.append(f"{inner}}}")
             out.append("")
             out.append(f"{inner}const int idx = ({storeY} * {width} + x) * {filters} + {b};")
@@ -623,10 +637,7 @@ def generateKernelStaged(width, height, channels, filterSize, filters, perItem,
                 out.append(f"{line}float value = sum;")
                 out.append(f"{line}switch (activation)")
                 out.append(f"{line}{{")
-                out.append(f"{line}    case ReLU:    value = max(sum, 0.0f); break;")
-                out.append(f"{line}    case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;")
-                out.append(f"{line}    case Tanh:    value = tanh(sum); break;")
-                out.append(f"{line}    case None:    value = sum; break;")
+                out.extend(activationCases(line + "    "))
                 out.append(f"{line}}}")
                 out.append("")
                 if pack > 1:
@@ -769,10 +780,7 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
             out.append(f"{inner}float value = sum;")
             out.append(f"{inner}switch (activation)")
             out.append(f"{inner}{{")
-            out.append(f"{inner}    case ReLU:    value = max(sum, 0.0f); break;")
-            out.append(f"{inner}    case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;")
-            out.append(f"{inner}    case Tanh:    value = tanh(sum); break;")
-            out.append(f"{inner}    case None:    value = sum; break;")
+            out.extend(activationCases(inner + "    "))
             out.append(f"{inner}}}")
             out.append("")
             out.append(f"{inner}const int idx = (y * {width} + {storeX}) * {filters} + n0 + {b};")
@@ -951,10 +959,7 @@ def generateKernel(width, height, channels, filterSize, filters=1):
                 out.append(f"{line}float value = sum;")
                 out.append(f"{line}switch (activation)")
                 out.append(f"{line}{{")
-                out.append(f"{line}    case ReLU:    value = max(sum, 0.0f); break;")
-                out.append(f"{line}    case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;")
-                out.append(f"{line}    case Tanh:    value = tanh(sum); break;")
-                out.append(f"{line}    case None:    value = sum; break;")
+                out.extend(activationCases(line + "    "))
                 out.append(f"{line}}}")
                 out.append("")
                 if pack > 1:
@@ -1563,10 +1568,7 @@ def generateKernelDense(inputFloats, outputFloats):
     out.append("    float value = sum;")
     out.append("    switch (activation)")
     out.append("    {")
-    out.append("        case ReLU:    value = max(sum, 0.0f); break;")
-    out.append("        case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;")
-    out.append("        case Tanh:    value = tanh(sum); break;")
-    out.append("        case None:    value = sum; break;")
+    out.extend(activationCases("        "))
     out.append("    }")
     out.append("")
     out.append("    output[o] = accumulate ? output[o] + value : value;")
@@ -1750,10 +1752,7 @@ def generateKernelDenseRows(rows, inputFloats, outputFloats):
     out.append("    float value = sum;")
     out.append("    switch (activation)")
     out.append("    {")
-    out.append("        case ReLU:    value = max(sum, 0.0f); break;")
-    out.append("        case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;")
-    out.append("        case Tanh:    value = tanh(sum); break;")
-    out.append("        case None:    value = sum; break;")
+    out.extend(activationCases("        "))
     out.append("    }")
     out.append("")
     out.append("    output[flat] = accumulate ? output[flat] + value : value;")
@@ -2220,6 +2219,168 @@ def pixelShuffleCPrefix(width, height, channels, upscale):
     return f"KGenPixelShuffle_w{width}_h{height}_c{channels}_r{upscale}"
 
 
+def embeddingKernelName(vocab, dim, count):
+    return f"cnn2dEmbedding_v{vocab}_d{dim}_n{count}"
+
+
+def embeddingCPrefix(vocab, dim, count):
+    return f"KGenEmbedding_v{vocab}_d{dim}_n{count}"
+
+
+def generateKernelEmbedding(vocab, dim, count):
+    """out[i][:] = table[indices[i]][:], one work item per output float (or float4).
+
+    The indices buffer is int32.  The bench feeds it through the same float slot
+    every other config uses, which is safe because the bytes are uploaded verbatim.
+    """
+    if min(vocab, dim, count) < 1:
+        raise ValueError("vocab, dim and count must be >= 1")
+
+    name = embeddingKernelName(vocab, dim, count)
+    vec = (dim % 4) == 0
+    quads = dim // 4 if vec else 0
+    units = count * quads if vec else count * dim
+
+    out = []
+    out.append("// ---------------------------------------------------------------------------")
+    out.append(f"// {name} -- generated by generateKernel.py (do not edit by hand)")
+    out.append(f"// vocab={vocab} dim={dim} count={count}")
+    out.append(f"// dims: {count} int32 indices -> out {count}x{dim} rows of a [{vocab}][{dim}] table")
+    out.append("// plan: float4 row copies" if vec else "// plan: scalar row copies")
+    out.append("// params: indices, table, output")
+    out.append("// ---------------------------------------------------------------------------")
+    out.append(f"__kernel void {name}(")
+    out.append("    __global const int* indices,")
+    out.append("    __global const float* table,")
+    out.append("    __global float* output)")
+    out.append("{")
+    out.append("    const int g = get_global_id(0);")
+    out.append(f"    if (g >= {units}) return;")
+    if vec:
+        out.append(f"    const int i = g / {quads};")
+        out.append(f"    const int q = g % {quads};")
+        out.append("    const int row = indices[i];")
+        out.append(f"    if (row < 0 || row >= {vocab}) return;")
+        out.append("    *(__global float4*)(output + i * " + str(dim) + " + q * 4) =")
+        out.append(f"        *(__global const float4*)(table + row * {dim} + q * 4);")
+    else:
+        out.append(f"    const int i = g / {dim};")
+        out.append(f"    const int c = g % {dim};")
+        out.append("    const int row = indices[i];")
+        out.append(f"    if (row < 0 || row >= {vocab}) return;")
+        out.append(f"    output[g] = table[row * {dim} + c];")
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
+def generateCEmbedding(vocab, dim, count):
+    tag = f"V{vocab}_D{dim}_N{count}"
+    pref = embeddingCPrefix(vocab, dim, count)
+    name = embeddingKernelName(vocab, dim, count)
+    local = min(64, nextPow2(count * dim))
+    gOut = roundUp(count * dim, local)
+    initBound = (6.0 / dim) ** 0.5
+
+    out = []
+    out.append("// ---------------------------------------------------------------------------")
+    out.append(f"// {pref} -- generated by generateKernel.py (do not edit by hand)")
+    out.append(f"// kernel: {name}   vocab={vocab} dim={dim} count={count}")
+    out.append(f"// dims: {count} int32 indices -> out {count}x{dim} | table [{vocab}][{dim}]")
+    out.append("// ---------------------------------------------------------------------------")
+    out.append(f"#define KGENEMBED_{tag}_INDEX_COUNT   ({count})")
+    out.append(f"#define KGENEMBED_{tag}_OUT_FLOATS    ({count} * {dim})")
+    out.append(f"#define KGENEMBED_{tag}_TABLE_FLOATS  ({vocab} * {dim})")
+    out.append("")
+    out.append("#ifndef KGEN_EMBEDDING_LAYER_DEFINED")
+    out.append("#define KGEN_EMBEDDING_LAYER_DEFINED")
+    out.append("typedef struct {")
+    out.append("\tCL_Pipeline pip;")
+    out.append("\tCL_Buffer table;      // VOCAB*DIM floats")
+    out.append("\tCL_Buffer inputBuf;   // COUNT int32 indices, scratch for the host-array _Run path")
+    out.append("\tCL_Buffer outputBuf;  // COUNT*DIM floats")
+    out.append("\tfloat *hostTable;     // owned CPU copy, kept in sync by SetWeights")
+    out.append("\tint vocab;")
+    out.append("\tint dim;")
+    out.append("\tint count;")
+    out.append("\tsize_t local;")
+    out.append("} KGenEmbeddingLayer;")
+    out.append("#endif")
+    out.append("")
+    out.append("// Init: builds the kernel; table NULL = random (kaiming-uniform); allocates the buffers")
+    out.append(f"static inline KGenEmbeddingLayer {pref}_Init(CL_Context *ctx, const char *clPath, const float *table) {{")
+    out.append("\tKGenEmbeddingLayer layer = {0};")
+    out.append(f"\tlayer.vocab = {vocab};")
+    out.append(f"\tlayer.dim = {dim};")
+    out.append(f"\tlayer.count = {count};")
+    out.append(f"\tlayer.local = {local};")
+    out.append("")
+    out.append(f'\tlayer.pip = CL_Pipeline_FromFile(ctx, clPath, "{name}", NULL);')
+    out.append("\tif (layer.pip.kernel == NULL) {")
+    out.append(f'\t\tprintf("[KGen] failed to build kernel {name} from %s\\n", clPath);')
+    out.append("\t\treturn layer;")
+    out.append("\t}")
+    out.append("")
+    out.append(f"\tlayer.hostTable = malloc(KGENEMBED_{tag}_TABLE_FLOATS * sizeof(float));")
+    out.append("\tif (layer.hostTable == NULL) {")
+    out.append('\t\tprintf("[KGen] table allocation failed\\n");')
+    out.append("\t\tCL_Pipeline_Destroy(&layer.pip);")
+    out.append("\t\treturn layer;")
+    out.append("\t}")
+    out.append("\tif (table != NULL) {")
+    out.append(f"\t\tmemcpy(layer.hostTable, table, KGENEMBED_{tag}_TABLE_FLOATS * sizeof(float));")
+    out.append("\t} else {")
+    out.append(f"\t\tfor (int i = 0; i < KGENEMBED_{tag}_TABLE_FLOATS; i++)")
+    out.append(f"\t\t\tlayer.hostTable[i] = {initBound:.6f}f * (2.0f * ((float)rand() / (float)RAND_MAX) - 1.0f);")
+    out.append("\t}")
+    out.append(f"\tlayer.table = CL_Buffer_CreateFromData(ctx, KGENEMBED_{tag}_TABLE_FLOATS * sizeof(float), (void *)layer.hostTable, CL_MEM_READ_ONLY);")
+    out.append(f"\tlayer.inputBuf = CL_Buffer_Create(ctx, KGENEMBED_{tag}_INDEX_COUNT * sizeof(int), CL_MEM_READ_ONLY);")
+    out.append(f"\tlayer.outputBuf = CL_Buffer_Create(ctx, KGENEMBED_{tag}_OUT_FLOATS * sizeof(float), CL_MEM_READ_WRITE);")
+    out.append("\treturn layer;")
+    out.append("}")
+    out.append("")
+    out.append("// SetWeights: uploads the embedding table")
+    out.append(f"static inline void {pref}_SetWeights(CL_Context *ctx, KGenEmbeddingLayer *layer, const float *table) {{")
+    out.append(f"\tmemcpy(layer->hostTable, table, KGENEMBED_{tag}_TABLE_FLOATS * sizeof(float));")
+    out.append(f"\tCL_Buffer_Write(ctx, &layer->table, (void *)layer->hostTable, KGENEMBED_{tag}_TABLE_FLOATS * sizeof(float));")
+    out.append("}")
+    out.append("")
+    out.append("// Forward: dispatches on CL buffers (zero-copy chaining)")
+    out.append(f"static inline void {pref}_Forward(CL_Context *ctx, KGenEmbeddingLayer *layer, CL_Buffer *indices, CL_Buffer *output) {{")
+    out.append(f"\tif (indices->size < KGENEMBED_{tag}_INDEX_COUNT * sizeof(int) || output->size < KGENEMBED_{tag}_OUT_FLOATS * sizeof(float)) {{")
+    out.append(f'\t\tprintf("[KGen] buffer too small for {name}\\n");')
+    out.append("\t\treturn;")
+    out.append("\t}")
+    out.append("\tCL_SetArgBuffer(&layer->pip, 0, indices);")
+    out.append("\tCL_SetArgBuffer(&layer->pip, 1, &layer->table);")
+    out.append("\tCL_SetArgBuffer(&layer->pip, 2, output);")
+    out.append(f"\tCL_Dispatch1D(ctx, &layer->pip, {gOut}, layer->local);")
+    out.append("}")
+    out.append("")
+    out.append("// Run: host indices -> scratch buffers -> Forward -> host output")
+    out.append(f"static inline void {pref}_Run(CL_Context *ctx, KGenEmbeddingLayer *layer, const int *indices, float *output) {{")
+    out.append("\tif (indices == NULL || output == NULL) return;")
+    out.append(f"\tCL_Buffer_Write(ctx, &layer->inputBuf, (void *)indices, KGENEMBED_{tag}_INDEX_COUNT * sizeof(int));")
+    out.append(f"\t{pref}_Forward(ctx, layer, &layer->inputBuf, &layer->outputBuf);")
+    out.append(f"\tCL_Buffer_Read(ctx, &layer->outputBuf, output, KGENEMBED_{tag}_OUT_FLOATS * sizeof(float));")
+    out.append("}")
+    out.append("")
+    out.append("// Mutate: hostTable += amount * U[-1, 1], then re-uploads")
+    out.append(f"static inline void {pref}_Mutate(CL_Context *ctx, KGenEmbeddingLayer *layer, float amount) {{")
+    out.append(f"\tKGen_MutateWeights(layer->hostTable, KGENEMBED_{tag}_TABLE_FLOATS, amount);")
+    out.append(f"\tCL_Buffer_Write(ctx, &layer->table, (void *)layer->hostTable, KGENEMBED_{tag}_TABLE_FLOATS * sizeof(float));")
+    out.append("}")
+    out.append("")
+    out.append("// Destroy: releases hostTable, GPU buffers and the pipeline")
+    out.append(f"static inline void {pref}_Destroy(KGenEmbeddingLayer *layer) {{")
+    out.append("\tfree(layer->hostTable);")
+    out.append("\tCL_Buffer_Destroy(&layer->table);")
+    out.append("\tCL_Buffer_Destroy(&layer->inputBuf);")
+    out.append("\tCL_Buffer_Destroy(&layer->outputBuf);")
+    out.append("\tCL_Pipeline_Destroy(&layer->pip);")
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
 def pixelShufflePlan(channels):
     """channel groups per output pixel, laid out over global_id(0)."""
     return channels // 4 if channels % 4 == 0 else 1
@@ -2670,8 +2831,8 @@ def promptInt(label, minimum=1, default=None):
 def interactive():
     print("KernelGen interactive mode (press Ctrl+C to cancel)")
     mode = ""
-    while mode not in ("conv", "pool", "avgpool", "dense", "denserows", "softmax", "softmaxrows", "pixelshuffle", "bilinear"):
-        mode = input("layer type (conv/pool/avgpool/dense/denserows/softmax/softmaxrows/pixelshuffle/bilinear): ").strip().lower()
+    while mode not in ("conv", "pool", "avgpool", "dense", "denserows", "softmax", "softmaxrows", "pixelshuffle", "bilinear", "embedding"):
+        mode = input("layer type (conv/pool/avgpool/dense/denserows/softmax/softmaxrows/pixelshuffle/bilinear/embedding): ").strip().lower()
     if mode == "dense":
         inputFloats = promptInt("inputFloats")
         outputFloats = promptInt("outputFloats")
@@ -2684,6 +2845,8 @@ def interactive():
     if mode == "softmaxrows":
         rows = promptInt("rows")
         return mode, (rows, promptInt("count"))
+    if mode == "embedding":
+        return mode, (promptInt("vocab"), promptInt("dim"), promptInt("count"))
     if mode == "softmax":
         return mode, (promptInt("count"),)
     if mode in ("pixelshuffle", "bilinear"):
@@ -2827,6 +2990,24 @@ def emitSoftmaxRows(rows, count):
             "params": {"rows": rows, "count": count}}
 
 
+def emitEmbedding(vocab, dim, count):
+    """Gather rows of a [vocab][dim] table by int32 indices."""
+    name = embeddingKernelName(vocab, dim, count)
+    kernelAdded = appendKernel(KERNEL_FILE, name,
+                               generateKernelEmbedding(vocab, dim, count))
+    announce(f"appended {name} to {KERNEL_FILE}" if kernelAdded
+             else f"{name} already exists in {KERNEL_FILE}, nothing to do")
+
+    pref = embeddingCPrefix(vocab, dim, count)
+    cAdded = appendC(C_HEADER_FILE, f"{pref}_Init",
+                     generateCEmbedding(vocab, dim, count))
+    announce(f"appended C helpers for {name} to {C_HEADER_FILE}" if cAdded
+             else f"C helpers for {name} already exist in {C_HEADER_FILE}, nothing to do")
+    return {"kind": "embedding", "kernel": name, "kernelAdded": kernelAdded,
+            "cAdded": cAdded, "inFloats": count, "outFloats": count * dim,
+            "params": {"vocab": vocab, "dim": dim, "count": count}}
+
+
 def emitPixelShuffle(width, height, channels, upscale):
     """torch.nn.PixelShuffle(upscale) for a (H,W,C*r^2) channels-last tensor."""
     name = pixelShuffleKernelName(width, height, channels, upscale)
@@ -2896,7 +3077,7 @@ def main():
         emit = None
         args = None
     else:
-        parser = argparse.ArgumentParser(usage="%(prog)s conv|pool|avgpool|dense|denserows|softmax|softmaxrows|pixelshuffle|bilinear ...")
+        parser = argparse.ArgumentParser(usage="%(prog)s conv|pool|avgpool|dense|denserows|softmax|softmaxrows|pixelshuffle|bilinear|embedding ...")
         sub = parser.add_subparsers(dest="mode", required=True)
 
         p = sub.add_parser("conv", usage="%(prog)s conv width height channels filterSize [filters]")
@@ -2941,6 +3122,12 @@ def main():
         p.add_argument("count", type=int, help="softmax width (sums to 1 per row)")
         addIoArgs(p)
 
+        p = sub.add_parser("embedding", usage="%(prog)s embedding vocab dim count")
+        p.add_argument("vocab", type=int, help="rows of the embedding table")
+        p.add_argument("dim", type=int, help="floats per embedding row")
+        p.add_argument("count", type=int, help="int32 indices to look up")
+        addIoArgs(p)
+
         p = sub.add_parser("pixelshuffle",
                            usage="%(prog)s pixelshuffle width height channels upscale")
         p.add_argument("width", type=int, help="input width")
@@ -2974,6 +3161,8 @@ def main():
             params = (args.count,)
         elif args.mode == "softmaxrows":
             params = (args.rows, args.count)
+        elif args.mode == "embedding":
+            params = (args.vocab, args.dim, args.count)
         mode = args.mode
 
     if args is not None:
@@ -2996,6 +3185,8 @@ def main():
         info = emitBilinear(*params)
     elif mode == "softmaxrows":
         info = emitSoftmaxRows(*params)
+    elif mode == "embedding":
+        info = emitEmbedding(*params)
     else:
         info = emitSoftmax(*params)
 
