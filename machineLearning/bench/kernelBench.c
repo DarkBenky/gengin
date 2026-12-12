@@ -27,6 +27,7 @@
 #define ML_MAX_SHAPE 512
 #define ML_BATCH_TARGET_MS 0.05
 #define ML_MAX_INNER 4096
+#define ML_WARMUP_MS 100.0 // per-warmup-unit clock ramp; a cold GPU idles at a fraction of boost
 
 typedef struct {
 	char id[ML_MAX_ID];
@@ -393,8 +394,16 @@ static void mlRunConfig(CL_Context *ctx, const char *clPath, const MlConfig *cfg
 
 	int reps = cfg->reps > 0 ? cfg->reps : defaultReps;
 	double *times = (double *)mlAlloc((size_t)reps * sizeof(double));
-	for (int i = 0; i < warmup; i++) {
-		kMlRun[index](ctx, entry, &in.buf, &out.buf);
+	// A fixed iteration count leaves a cold GPU at idle clocks, so the first reps
+	// time a down-clocked card and the same kernel reads 10-15% slower than in a
+	// pinned baseline.  Keep dispatching until the warmup window has elapsed.
+	{
+		double warmStart = nowMs();
+		double warmMs = ML_WARMUP_MS * (warmup > 0 ? warmup : 1);
+		do {
+			kMlRun[index](ctx, entry, &in.buf, &out.buf);
+			CL_Finish(ctx);
+		} while (nowMs() - warmStart < warmMs);
 	}
 	CL_Finish(ctx);
 	// Sub-microsecond layers are launch and event bound: batch dispatches per rep
