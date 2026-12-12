@@ -78,6 +78,7 @@
 // EXT_MISS_STEPS samples at EXT_MISS_TRUST_SPEED.
 #define EXT_MISS_TRUST_SPEED 75.0f
 #define EXT_MISS_SHED_STEPS 4
+#define EXT_MISS_CLOSING_WEIGHT 0.005f
 // A strong terminal demand puts the walk's optimum against the surface stops;
 // charging deflection past a quarter of the stick travel keeps authority margin.
 #define SURFACE_MARGIN_FRACTION 0.25f
@@ -343,6 +344,8 @@ static float evaluateLossV2PlusTuned2(const Controller *ctrl, float values[3], f
 	float terminalMiss = flightPathMissDistance(simPlane.velocity, Float3_Sub(predictedTarget, simPlane.position));
 	terminalMiss = fminf(terminalMiss, TERMINAL_MISS_RANGE_FRACTION * currentDist);
 	float extendedMiss = extendedFlightPathMiss(&ctrl->plane, &simPlane, predictedTarget, targetVel, Float3_Length(ctrl->targetVelocity), simDeltaTime, ctrl->LookaheadSteps);
+	float arcClosing = (Float3_Length(Float3_Sub(predictedTarget, simPlane.position)) - extendedMiss) / EXT_MISS_HORIZON;
+	float closingGate = fminf(Float3_Length(ctrl->targetVelocity) / EXT_MISS_TRUST_SPEED, 1.0f);
 
 	float distImprovement = (finalDist - currentDist) * 0.45f + (minDist - currentDist) * 1.10f;
 	float overshootTerm = (finalDist - minDist) * 1.0f;
@@ -355,7 +358,7 @@ static float evaluateLossV2PlusTuned2(const Controller *ctrl, float values[3], f
 		effort += STATIONARY_PULL_SURCHARGE * fabsf(values[1] - 0.5f);
 	float surfaceMargin = surfaceMarginCharge(values[0]) + surfaceMarginCharge(values[1]) + surfaceMarginCharge(values[2]);
 
-	float loss = (finalAlignment + finalAlignVel) * alignWeight + 0.5f * ((runningAlignment / (float)ctrl->LookaheadSteps) * alignWeight + (runningAlignVel / (float)ctrl->LookaheadSteps) * alignWeight) + distImprovement + overshootTerm + effortWeight * effort + alignVelChord + TERMINAL_MISS_WEIGHT * terminalMiss + EXT_MISS_WEIGHT * extendedMiss + surfaceMargin;
+	float loss = (finalAlignment + finalAlignVel) * alignWeight + 0.5f * ((runningAlignment / (float)ctrl->LookaheadSteps) * alignWeight + (runningAlignVel / (float)ctrl->LookaheadSteps) * alignWeight) + distImprovement + overshootTerm + effortWeight * effort + alignVelChord + TERMINAL_MISS_WEIGHT * terminalMiss + EXT_MISS_WEIGHT * extendedMiss + EXT_MISS_CLOSING_WEIGHT * closingGate * arcClosing + surfaceMargin;
 
 	return loss;
 }
@@ -399,6 +402,8 @@ static float evaluateLossV2PlusTuned2Manoeuver(const Controller *ctrl, float val
 	float terminalMiss = flightPathMissDistance(simPlane.velocity, Float3_Sub(predictedTarget, simPlane.position));
 	terminalMiss = fminf(terminalMiss, TERMINAL_MISS_RANGE_FRACTION * currentDist);
 	float extendedMiss = extendedFlightPathMiss(&ctrl->plane, &simPlane, predictedTarget, targetVel, Float3_Length(ctrl->targetVelocity), simDeltaTime, ctrl->LookaheadSteps);
+	float arcClosing = (Float3_Length(Float3_Sub(predictedTarget, simPlane.position)) - extendedMiss) / EXT_MISS_HORIZON;
+	float closingGate = fminf(Float3_Length(ctrl->targetVelocity) / EXT_MISS_TRUST_SPEED, 1.0f);
 
 	float distImprovement = (finalDist - currentDist) * 0.45f + (minDist - currentDist) * 1.10f;
 	float overshootTerm = (finalDist - minDist) * 1.0f;
@@ -411,7 +416,7 @@ static float evaluateLossV2PlusTuned2Manoeuver(const Controller *ctrl, float val
 		effort += STATIONARY_PULL_SURCHARGE * fabsf(values[1] - 0.5f);
 	float surfaceMargin = surfaceMarginCharge(values[0]) + surfaceMarginCharge(values[1]) + surfaceMarginCharge(values[2]);
 
-	float loss = (finalAlignment + finalAlignVel + finalBank * finalBank) * alignWeight + 0.5f * ((runningAlignment / (float)ctrl->LookaheadSteps) * alignWeight + (runningAlignVel / (float)ctrl->LookaheadSteps) * alignWeight + (runningBank / (float)ctrl->LookaheadSteps) * alignWeight) + distImprovement + overshootTerm + effortWeight * effort + alignVelChord + TERMINAL_MISS_WEIGHT * terminalMiss + EXT_MISS_WEIGHT * extendedMiss + surfaceMargin;
+	float loss = (finalAlignment + finalAlignVel + finalBank * finalBank) * alignWeight + 0.5f * ((runningAlignment / (float)ctrl->LookaheadSteps) * alignWeight + (runningAlignVel / (float)ctrl->LookaheadSteps) * alignWeight + (runningBank / (float)ctrl->LookaheadSteps) * alignWeight) + distImprovement + overshootTerm + effortWeight * effort + alignVelChord + TERMINAL_MISS_WEIGHT * terminalMiss + EXT_MISS_WEIGHT * extendedMiss + EXT_MISS_CLOSING_WEIGHT * closingGate * arcClosing + surfaceMargin;
 
 	return loss;
 }
