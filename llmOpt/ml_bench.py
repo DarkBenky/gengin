@@ -894,7 +894,7 @@ def _pick_opencl_gpu():
         return None
     try:
         out = subprocess.run(
-            ["nvidia-smi", "--query-gpu=index,name,memory.total,memory.used",
+            ["nvidia-smi", "--query-gpu=index,name,memory.total,memory.used,utilization.gpu",
              "--format=csv,noheader,nounits"],
             capture_output=True, text=True, timeout=10).stdout
     except (OSError, subprocess.TimeoutExpired):
@@ -902,19 +902,20 @@ def _pick_opencl_gpu():
     best = fallback = None
     for line in out.splitlines():
         parts = [part.strip() for part in line.split(",")]
-        if len(parts) != 4 or not parts[0].isdigit():
+        if len(parts) != 5 or not parts[0].isdigit():
             continue
         try:
             total = int(parts[2])
             free = total - int(parts[3])
+            busy = int(parts[4])
         except ValueError:
             continue
         if free >= 2048 and (best is None or total > best[3]):
-            best = (parts[0], parts[1], free, total)
+            best = (parts[0], parts[1], free, total, busy)
         if fallback is None or free > fallback[2]:
-            fallback = (parts[0], parts[1], free, total)
+            fallback = (parts[0], parts[1], free, total, busy)
     pick = best or fallback
-    return None if pick is None else (pick[0], pick[1], pick[2])
+    return None if pick is None else (pick[0], pick[1], pick[2], pick[4])
 
 
 def run_bench(binary, manifest, cl_path, reps, warmup):
@@ -928,8 +929,12 @@ def run_bench(binary, manifest, cl_path, reps, warmup):
     if gpu is not None:
         env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
         env["CUDA_VISIBLE_DEVICES"] = gpu[0]
-        print("[ml] bench GPU: %s (%s, %d MiB free)" % (gpu[0], gpu[1], gpu[2]),
-              file=sys.stderr)
+        print("[ml] bench GPU: %s (%s, %d MiB free, %d%% busy)"
+              % (gpu[0], gpu[1], gpu[2], gpu[3]), file=sys.stderr)
+        if gpu[3] >= 20:
+            print("[ml] warning: GPU %s is already %d%% busy - another process shares it, so"
+                  " timings can read 10-40%% off their pinned baseline" % (gpu[0], gpu[3]),
+                  file=sys.stderr)
     result = subprocess.run(cmd, capture_output=True, text=True, cwd=PROJECT_DIR,
                             timeout=3600, env=env)
     stderr = (result.stderr or "").strip()
@@ -945,6 +950,9 @@ def run_bench(binary, manifest, cl_path, reps, warmup):
     doc = json.loads(raw[start:])
     doc["exitCode"] = result.returncode
     doc["stderr"] = stderr[-4000:]
+    # Contention is device state, not a verdict: keep it with the settings so a pin
+    # captured on a shared GPU is recognisable when its numbers stop matching.
+    doc.setdefault("settings", {})["gpuBusy"] = -1 if gpu is None else gpu[3]
     return doc
 
 
@@ -1073,6 +1081,13 @@ def summarize(doc, baseline, generator, previous_hash=None, captured=False):
     lines.append("bench vs baseline (device %s, baseline device %s)"
                  % (doc.get("settings", {}).get("device", "?"),
                     baseline.get("settings", {}).get("device", "?")))
+    busy = (doc.get("settings") or {}).get("gpuBusy", -1)
+    base_busy = (baseline.get("settings") or {}).get("gpuBusy", -1)
+    if busy >= 0 or base_busy >= 0:
+        lines.append("  gpu busy: now %d%%, baseline %d%%%s"
+                     % (max(busy, 0), max(base_busy, 0),
+                        " (a shared GPU makes these numbers incomparable)"
+                        if max(busy, base_busy) >= 20 else ""))
     if previous_hash and previous_hash != generator_hash(generator):
         lines.append("  generator %s -> %s" % (previous_hash, generator_hash(generator)))
     lines.append("  configs: %d, passed the torch gate: %d, worst |diff| %.3e"
