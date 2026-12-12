@@ -439,11 +439,12 @@ def ml_bench(generator: str = "", suite: str = "core", configs: str = "",
              kind: str = "", reps: int = 0, capture_baseline: bool = False) -> str:
     """Run the generated-layer benchmark (machineLearning/generateKernel.py vs a
     seeded PyTorch reference).  Suites: smoke (4 cheap configs), core (49,
-    default), stress (9 large shapes), edges (10 awkward ones), chain (3
-    multi-layer graphs), upscale (26, pixel shuffle, bilinear upscale and the
+    default), stress (9 large shapes), edges (10 awkward ones), chain (6
+    multi-layer graphs, three mixing the newer kinds), upscale (26, pixel
+    shuffle, bilinear upscale and the
     SR net's 128x128 upscaler layers), srnet (23, the two SR upscaler training
     nets: 64->256 scale 4 and 128->256 scale 2 at C=256, plus smaller-HR and
-    C=128 variants), all (112, no duplicates).  Layer families: conv, pool,
+    C=128 variants), all (115, no duplicates).  Layer families: conv, pool,
     avgpool, globalavg, dense, denseRows (one weight matrix over N rows),
     softmax, softmaxRows (one row per work group), layernorm (eps is a runtime
     scalar), affine (folded BatchNorm), embedding (int32 gather), shuffle,

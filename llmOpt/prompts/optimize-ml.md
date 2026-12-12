@@ -103,11 +103,13 @@ PR is NOT a candidate:
   is pinned for it on this GPU.  Call it first.
 - `ml_bench(suite, reps, configs, kind, capture_baseline)` — the main loop.
   Suites: `smoke` (4 cheap configs, seconds), `core` (49, the default),
-  `stress` (9 large shapes), `edges` (10 awkward shapes), `chain` (3
-  multi-layer graphs), `upscale` (26, pixel shuffle, bilinear upscale and the
+  `stress` (9 large shapes), `edges` (10 awkward shapes), `chain` (6
+  multi-layer graphs, three of them mixing the newer kinds so their element
+  counts are exercised in a graph), `upscale` (26, pixel shuffle, bilinear
+  upscale and the
   SR net's 128x128 upscaler layers), `srnet` (23, the two SR training nets:
   64->256 scale 4 and 128->256 scale 2 at C=256, plus smaller-HR and C=128
-  variants), `all` (112, every suite merged without duplicates).  Layer families:
+  variants), `all` (115, every suite merged without duplicates).  Layer families:
   conv, pool (max), avgpool, globalavg, dense, denseRows (one weight matrix over
   N rows), softmax, softmaxRows (one row per work group), layernorm (eps is a
   runtime scalar), affine (folded BatchNorm), embedding (int32 gather),

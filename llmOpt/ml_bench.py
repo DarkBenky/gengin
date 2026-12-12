@@ -555,6 +555,22 @@ SUITES = {
               dense(32768, 128, act="relu"),
               dense(128, 10, act="none"),
               softmax(10)),
+        # The newer kinds only ever run alone above; these graphs feed each one
+        # the previous layer's buffer, which is where an off-by-one in an element
+        # count shows up.  Floats line up as: rows*dim for the row-wise kinds.
+        chain(embedding(1000, 64, 32),
+              layernorm(32, 64),
+              denseRows(32, 64, 10, act="none"),
+              softmaxRows(32, 10)),
+        chain(conv(28, 28, 1, 3, 16, act="relu"),
+              avgpool(28, 28, 16, 2),
+              globalavg(14, 14, 16),
+              dense(16, 10, act="none")),
+        chain(conv(14, 14, 3, 3, 8, act="relu"),
+              affine(49, 32),
+              globalavg(7, 7, 32),
+              dense(32, 10, act="none"),
+              softmax(10)),
     ],
     "upscale": [
         # torch.nn.PixelShuffle: (H,W,C*r^2) -> (H*r,W*r,C), channels-last
