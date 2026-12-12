@@ -4,8 +4,9 @@
 #   bash llmOpt/scripts/ml-verify.sh
 #
 # Steps: python syntax, tracked-output drift, smoke/edges/chain/all against the
-# pinned baseline, then the repo build.  Exits on the first failure.  The bench
-# auto-pins the fastest free GPU, so the machine needs a working OpenCL device.
+# pinned baseline, the repo build, then whole-model parity (a real nn.Module vs
+# the generated kernels).  Exits on the first failure.  The bench auto-pins the
+# fastest free GPU, so the machine needs a working OpenCL device.
 #
 # A REGRESSED verdict is measured a second time before it fails the gate: this
 # box drifts a few percent between runs, so a regression that does not reproduce
@@ -48,5 +49,11 @@ done
 
 step "repo build"
 make -j"$(nproc)" >/dev/null || die "make"
+
+step "whole-model parity"
+for model in demo srtail; do
+  python3 machineLearning/bench/modelParity.py --model "$model" \
+    || die "model parity failed for $model"
+done
 
 printf '\n[ml-verify] OK\n'

@@ -179,6 +179,9 @@ def buildDifference(lr, pred, hr, rows=4, gain=5.0):
     return (torch.cat(diffs, dim=1) * gain).clamp(0, 1)
 
 if __name__ == "__main__":
+    # TODO: **Important** add tracing of the training code to wandb so we can reference it later
+    # There is nice function for this ```wb.run.log_code(root=os.path.dirname(os.path.abspath(__file__)), include_fn=lambda p: p.endswith(".py"))```
+    
     print("Initializing Dataset")
     dataset = ImageDataset("/media/user/2TB/wt_screenshots")
     loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True, num_workers=8,

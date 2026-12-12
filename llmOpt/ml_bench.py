@@ -649,9 +649,21 @@ def _merge(*suite_names):
 SUITES["all"] = _merge("core", "stress", "edges", "chain", "upscale", "srnet")
 
 
-def select_configs(suite="core", configs=None, kind=None):
-    """Resolve a suite name / explicit id list / kind filter into configs with ids."""
-    if configs:
+def select_configs(suite="core", configs=None, kind=None, specFile=None):
+    """Resolve a spec file / suite name / explicit id list / kind filter into configs."""
+    if specFile:
+        with open(specFile) as fh:
+            document = json.load(fh)
+        specs = document["configs"] if isinstance(document, dict) else document
+        chosen, seen = [], set()
+        for spec in specs:
+            cid = config_id(spec)
+            if cid in seen:
+                raise ValueError("duplicate config id %r in %s" % (cid, specFile))
+            seen.add(cid)
+            chosen.append((cid, spec))
+        suite = "spec"
+    elif configs:
         pool_ = {config_id(spec): spec for items in SUITES.values() for spec in items}
         chosen = []
         for name in configs:
@@ -1247,9 +1259,10 @@ def summarize(doc, baseline, generator, previous_hash=None, captured=False):
 # ---------------------------------------------------------------------------
 
 def runBench(generator=GENERATOR_DEFAULT, suite="core", configs=None, kind=None,
-             reps=REPS_DEFAULT, warmup=WARMUP_DEFAULT, capture_baseline=False):
+             reps=REPS_DEFAULT, warmup=WARMUP_DEFAULT, capture_baseline=False,
+             specFile=None):
     """Run the layer suite for one generator and compare against the pinned baseline."""
-    configs = select_configs(suite=suite, configs=configs, kind=kind)
+    configs = select_configs(suite=suite, configs=configs, kind=kind, specFile=specFile)
     if not configs:
         raise RuntimeError("no configs selected for suite %r kind %r" % (suite, kind))
     if len(configs) > BENCH_MAX_CONFIGS:
@@ -1518,6 +1531,8 @@ def main(argv=None):
     parser.add_argument("--suite", default="core",
                         help="smoke|core|stress|edges|chain|upscale|srnet|all (default core)")
     parser.add_argument("--configs", default="", help="comma separated config ids")
+    parser.add_argument("--spec", default="",
+                        help="JSON file of config specs to run instead of a suite")
     parser.add_argument("--kind", default="", help="filter by layer kind")
     parser.add_argument("--generator", default=GENERATOR_DEFAULT)
     parser.add_argument("--reps", type=int, default=REPS_DEFAULT)
@@ -1574,7 +1589,7 @@ def main(argv=None):
     try:
         result = runBench(generator=args.generator, suite=args.suite, configs=configs,
                           kind=args.kind or None, reps=args.reps, warmup=args.warmup,
-                          capture_baseline=args.capture)
+                          capture_baseline=args.capture, specFile=args.spec or None)
     except (RuntimeError, ValueError, OSError) as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2

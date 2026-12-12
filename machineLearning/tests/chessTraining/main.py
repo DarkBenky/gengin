@@ -11,16 +11,20 @@ from torch.utils.data import IterableDataset, DataLoader
 from datasets import load_dataset
 import wandb as wb
 
+LAYERS = 6
+KERNELS = 96
+
 SCALE = 400.0
 BATCH = 256
 LR = 1e-3
 WEIGHT_DECAY = 1e-4
 EPOCHS = 20
 STEPS_PER_EPOCH = 2000
-VAL_STEPS = 50
+VAL_STEPS = 100
+VAL_SEED = 0
 WORKERS = 8
 TRAIN_FILES = [f"standard_rated_2024_{m:02d}.parquet" for m in range(1, 13)]
-VAL_FILES = [f"standard_rated_2025_{m:02d}.parquet" for m in (1, 2)]
+VAL_FILES = [f"standard_rated_2025_{m:02d}.parquet" for m in (1, 2, 3)]
 
 def maskToPlane(mask):
     b = np.array([mask], dtype="<u8").view(np.uint8)
@@ -75,16 +79,17 @@ def labelFromRow(cp, mate):
     return float(np.tanh(cp / SCALE))
 
 class ChessStream(IterableDataset):
-    def __init__(self, files, shuffle):
+    def __init__(self, files, shuffle, seed=None):
         self.files = files
         self.shuffle = shuffle
+        self.seed = seed
 
     def __iter__(self):
         # HF splits shards across dataloader workers by itself
         ds = load_dataset("Lichess/fishnet-evals", data_files=self.files,
                           split="train", streaming=True)
         if self.shuffle:
-            ds = ds.shuffle(buffer_size=20000)
+            ds = ds.shuffle(seed=self.seed, buffer_size=20000)
         for e in ds:
             board = chess.Board(e["fen"])
             x = torch.from_numpy(createBoardRepresentation(board))
@@ -109,33 +114,51 @@ class Model(nn.Module):
     def forward(self, x):
         return self.fc(self.conv(x)).squeeze(1)
 
+def batchMetrics(p, y):
+    # signAcc: right winning side, only on decisive positions (|y| > 0.05)
+    # tolAcc: prediction within 0.1 of the label
+    p, y = p.detach(), y.detach()
+    decisive = y.abs() > 0.05
+    if decisive.any():
+        signAcc = (torch.sign(p[decisive]) == torch.sign(y[decisive])).float().mean().item()
+    else:
+        signAcc = 0.0
+    tolAcc = ((p - y).abs() < 0.1).float().mean().item()
+    return signAcc, tolAcc
+
 def evalModel(model, device):
     model.eval()
-    loader = DataLoader(ChessStream(VAL_FILES, shuffle=False), batch_size=BATCH, num_workers=0)
-    lossSum, signOk, n = 0.0, 0.0, 0
+    # fixed seed: same shuffled val positions every epoch
+    loader = DataLoader(ChessStream(VAL_FILES, shuffle=True, seed=VAL_SEED),
+                        batch_size=BATCH, num_workers=0)
+    lossSum, signSum, tolSum, n = 0.0, 0.0, 0.0, 0
     with torch.no_grad():
         for i, (x, y) in enumerate(loader):
             if i >= VAL_STEPS:
                 break
             x, y = x.to(device), y.to(device)
             p = model(x)
+            s, t = batchMetrics(p, y)
             lossSum += nn.functional.mse_loss(p, y).item()
-            signOk += (torch.sign(p) == torch.sign(y)).float().mean().item()
+            signSum += s
+            tolSum += t
             n += 1
     model.train()
-    return lossSum / max(n, 1), signOk / max(n, 1)
+    n = max(n, 1)
+    return lossSum / n, signSum / n, tolSum / n
 
 def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     wb.init(project="chessEval", config={
         "scale": SCALE, "batch": BATCH, "lr": LR, "weightDecay": WEIGHT_DECAY,
         "stepsPerEpoch": STEPS_PER_EPOCH, "trainFiles": TRAIN_FILES, "valFiles": VAL_FILES,
+        "valSteps": VAL_STEPS, "valSeed": VAL_SEED, "layers": LAYERS, "kernels": KERNELS,
     })
     # uploads all .py files next to this script to the run
     wb.run.log_code(root=os.path.dirname(os.path.abspath(__file__)),
                     include_fn=lambda p: p.endswith(".py"))
 
-    model = Model().to(device)
+    model = Model(layers=LAYERS, kernels=KERNELS).to(device)
     wb.watch(model, log="gradients", log_freq=500)
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
     crit = nn.MSELoss()
@@ -146,24 +169,31 @@ def main():
 
     globalStep = 0
     for epoch in range(EPOCHS):
-        running = 0.0
+        running, runSign, runTol = 0.0, 0.0, 0.0
         for step in range(STEPS_PER_EPOCH):
             x, y = next(it)
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
             opt.zero_grad()
-            loss = crit(model(x), y)
+            p = model(x)
+            loss = crit(p, y)
             loss.backward()
             opt.step()
 
+            s, t = batchMetrics(p, y)
             running += loss.item()
+            runSign += s
+            runTol += t
             globalStep += 1
             if step % 50 == 49:
-                wb.log({"train/loss": running / 50, "epoch": epoch}, step=globalStep)
-                running = 0.0
+                wb.log({"train/loss": running / 50,
+                        "train/signAcc": runSign / 50,
+                        "train/tolAcc": runTol / 50,
+                        "epoch": epoch}, step=globalStep)
+                running, runSign, runTol = 0.0, 0.0, 0.0
 
-        valLoss, valSign = evalModel(model, device)
-        wb.log({"val/loss": valLoss, "val/signAcc": valSign}, step=globalStep)
-        print(f"epoch {epoch + 1} val loss {valLoss:.4f} signAcc {valSign:.3f}")
+        valLoss, valSign, valTol = evalModel(model, device)
+        wb.log({"val/loss": valLoss, "val/signAcc": valSign, "val/tolAcc": valTol}, step=globalStep)
+        print(f"epoch {epoch + 1} val loss {valLoss:.4f} signAcc {valSign:.3f} tolAcc {valTol:.3f}")
 
         torch.save(model.state_dict(), "model.pt")
         wb.save("model.pt")
