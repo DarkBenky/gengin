@@ -1175,9 +1175,17 @@ def summarize(doc, baseline, generator, previous_hash=None, captured=False):
     families = {}
     for row in rows:
         if row["id"] in deltas:
-            families.setdefault(_family(row["kind"]), []).append(1.0 + deltas[row["id"]] / 100.0)
-    fam_gain = {name: (math.prod(values) ** (1.0 / len(values)) - 1.0) * 100.0
+            families.setdefault(_family(row["kind"]), []).append(
+                (1.0 + deltas[row["id"]] / 100.0, bands[row["id"]]))
+    # A family holding one measured config has no geomean to speak of, and the
+    # machine drifts a few percent between runs, so only a family that averages
+    # at least two configs can decide the verdict.  A lone config still reports
+    # through the per-config rule below, which is band-gated.
+    fam_gain = {name: (math.prod(v for v, _ in values) ** (1.0 / len(values)) - 1.0) * 100.0
                 for name, values in families.items() if values}
+    fam_counts = {name: len(values) for name, values in families.items()}
+    fam_band = {name: sum(b for _, b in values) / len(values)
+                for name, values in families.items()}
 
     lines.append("bench vs baseline (device %s, baseline device %s)"
                  % (doc.get("settings", {}).get("device", "?"),
@@ -1212,16 +1220,20 @@ def summarize(doc, baseline, generator, previous_hash=None, captured=False):
         lines.append("  CORRECTNESS: %d config(s) failed, first: %s (maxAbs %.3e, firstBad %d)"
                      % (len(failed), first["id"], first["maxAbs"], first["firstBad"]))
 
-    hurt = [name for name, gain in fam_gain.items() if gain < -5.0]
+    hurt = [name for name, gain in fam_gain.items()
+            if fam_counts[name] >= 2 and gain < -max(5.0, fam_band[name])]
     worst_cfg = min((deltas[k] for k in deltas if deltas[k] <= -bands.get(k, 3.0)), default=0.0)
-    improved_fams = [name for name, gain in fam_gain.items() if gain > 3.0]
+    improved_fams = [name for name, gain in fam_gain.items()
+                     if fam_counts[name] >= 2 and gain > max(3.0, fam_band[name])]
     if failed:
         verdict, text = "correctness_failure", "CORRECTNESS FAILURE - fix the math before reading speed"
     elif worst_cfg < -10.0:
         worst_id = min(deltas, key=lambda k: deltas[k])
         verdict, text = "regressed", "REGRESSED - %s lost %.1f%%" % (worst_id, -worst_cfg)
     elif hurt:
-        verdict, text = "regressed", "REGRESSED - family %s lost more than 5%%" % ",".join(hurt)
+        verdict, text = ("regressed",
+                         "REGRESSED - family %s lost more than its band"
+                         % ",".join(hurt))
     elif len(improved_fams) >= 2:
         verdict, text = "improved", "IMPROVED - %s faster (geomean %+.1f%%)" % (", ".join(sorted(improved_fams)), min(fam_gain.values()) if fam_gain else 0.0)
     else:

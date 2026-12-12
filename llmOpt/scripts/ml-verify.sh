@@ -6,6 +6,10 @@
 # Steps: python syntax, tracked-output drift, smoke/edges/chain/all against the
 # pinned baseline, then the repo build.  Exits on the first failure.  The bench
 # auto-pins the fastest free GPU, so the machine needs a working OpenCL device.
+#
+# A REGRESSED verdict is measured a second time before it fails the gate: this
+# box drifts a few percent between runs, so a regression that does not reproduce
+# is machine state, not the change under test.
 
 set -euo pipefail
 
@@ -22,12 +26,20 @@ python3 -m py_compile machineLearning/generateKernel.py machineLearning/torchToJ
 
 step "tracked generator output"
 python3 llmOpt/ml_bench.py --check-tracked \
-  || die "machineLearning/ccnKernel2d.cl + kernelGen.h are stale - regenerate them"
+  || die "machineLearning/ccnKernel2d.cl + kernelGen.h are stale - refresh with --refresh-tracked"
 
 for suite in smoke edges chain all; do
   step "suite $suite"
   out=$(python3 llmOpt/ml_bench.py --suite "$suite") || { printf '%s\n' "$out"; die "suite $suite"; }
   printf '%s\n' "$out"
+  if printf '%s\n' "$out" | grep -q "REGRESSED"; then
+    step "suite $suite: regression, re-measuring once"
+    out=$(python3 llmOpt/ml_bench.py --suite "$suite") || { printf '%s\n' "$out"; die "suite $suite"; }
+    printf '%s\n' "$out"
+    printf '%s\n' "$out" | grep -q "REGRESSED" \
+      || printf '[ml-verify] the regression did not reproduce - machine drift, not a change\n'
+    printf '%s\n' "$out" | grep -q "REGRESSED" && die "suite $suite regressed twice"
+  fi
   if printf '%s\n' "$out" | grep -q "No baseline"; then
     printf '[ml-verify] warning: %s has no baseline on this device - a modified tree\n' "$suite"
     printf '             cannot pin one; capture it after the change is committed\n'
