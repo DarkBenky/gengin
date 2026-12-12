@@ -57,6 +57,11 @@ static int writeSurface(FILE *f, const Surface *s) {
 	return fwrite(&active, 1, 1, f) == 1;
 }
 
+#define PLANE_BIN_SURFACE_LIST \
+	&plane->leftWing, &plane->rightWing, &plane->verticalStabilizer, &plane->horizontalStabilizer, \
+	&plane->leftAileron, &plane->rightAileron, &plane->rudder, &plane->leftFlap, &plane->rightFlap, \
+	&plane->leftElevator, &plane->rightElevator
+
 int loadPlaneBin(Plane *plane, const char *path, float3 forward, float3 position, float speed, float throttle) {
 	FILE *f = fopen(path, "rb");
 	if (!f) return 1;
@@ -81,20 +86,8 @@ int loadPlaneBin(Plane *plane, const char *path, float3 forward, float3 position
 		return 3;
 	}
 
-	Surface *surfaces[] = {
-		&plane->leftWing,
-		&plane->rightWing,
-		&plane->verticalStabilizer,
-		&plane->horizontalStabilizer,
-		&plane->leftAileron,
-		&plane->rightAileron,
-		&plane->rudder,
-		&plane->leftFlap,
-		&plane->rightFlap,
-		&plane->leftElevator,
-		&plane->rightElevator,
-	};
-	for (int i = 0; i < 11; i++) {
+	Surface *surfaces[] = {PLANE_BIN_SURFACE_LIST};
+	for (int i = 0; i < (int)(sizeof(surfaces) / sizeof(surfaces[0])); i++) {
 		if (!readSurface(f, surfaces[i])) {
 			fclose(f);
 			return 4;
@@ -164,20 +157,8 @@ int savePlaneBin(const Plane *plane, const char *path) {
 		return 3;
 	}
 
-	const Surface *surfaces[] = {
-		&plane->leftWing,
-		&plane->rightWing,
-		&plane->verticalStabilizer,
-		&plane->horizontalStabilizer,
-		&plane->leftAileron,
-		&plane->rightAileron,
-		&plane->rudder,
-		&plane->leftFlap,
-		&plane->rightFlap,
-		&plane->leftElevator,
-		&plane->rightElevator,
-	};
-	for (int i = 0; i < 11; i++) {
+	const Surface *surfaces[] = {PLANE_BIN_SURFACE_LIST};
+	for (int i = 0; i < (int)(sizeof(surfaces) / sizeof(surfaces[0])); i++) {
 		if (!writeSurface(f, surfaces[i])) {
 			fclose(f);
 			return 4;
