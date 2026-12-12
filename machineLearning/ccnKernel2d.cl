@@ -3852,13 +3852,13 @@ __kernel void cnn2dFilter_w128_h128_c256_f3_n256(
     {
         for (int i = tid; i < 1440; i += 128)
         {
-            const int q = i / 360;
-            const int p = i - q * 360;
+            const int q = i % 4;
+            const int p = i / 4;
             const int col = p % 36;
             const int row = p / 36;
             const int gx = x0 - 1 + col;
             const int gy = y0 - 1 + row;
-            inputLocal[i] = (gx >= 0 && gx < 128 && gy >= 0 && gy < 128)
+            inputLocal[q * 360 + p] = (gx >= 0 && gx < 128 && gy >= 0 && gy < 128)
                 ? *(__global const float4*)(input + (gy * 128 + gx) * 256 + 4 * (s * 4 + q))
                 : (float4)(0.0f);
         }
@@ -4808,13 +4808,13 @@ __kernel void cnn2dFilter_w128_h128_c256_f3_n12(
     {
         for (int i = tid; i < 1440; i += 128)
         {
-            const int q = i / 360;
-            const int p = i - q * 360;
+            const int q = i % 4;
+            const int p = i / 4;
             const int col = p % 36;
             const int row = p / 36;
             const int gx = x0 - 1 + col;
             const int gy = y0 - 1 + row;
-            inputLocal[i] = (gx >= 0 && gx < 128 && gy >= 0 && gy < 128)
+            inputLocal[q * 360 + p] = (gx >= 0 && gx < 128 && gy >= 0 && gy < 128)
                 ? *(__global const float4*)(input + (gy * 128 + gx) * 256 + 4 * (s * 4 + q))
                 : (float4)(0.0f);
         }

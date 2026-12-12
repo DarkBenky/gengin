@@ -710,13 +710,15 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
     out.append("    {")
     out.append(f"        for (int i = tid; i < {sliceQuads * tilePixels}; i += {threads})")
     out.append("        {")
-    out.append(f"            const int q = i / {tilePixels};")
-    out.append(f"            const int p = i - q * {tilePixels};")
+    # Quad-major staging order: consecutive lanes then cover consecutive quads of
+    # one pixel (64 B runs) instead of one quad of 32 pixels strided by `channels`.
+    out.append(f"            const int q = i % {sliceQuads};")
+    out.append(f"            const int p = i / {sliceQuads};")
     out.append(f"            const int col = p % {tileWidth};")
     out.append(f"            const int row = p / {tileWidth};")
     out.append("            const int gx = x0 - 1 + col;")
     out.append("            const int gy = y0 - 1 + row;")
-    out.append(f"            inputLocal[i] = (gx >= 0 && gx < {width} && gy >= 0 && gy < {height})")
+    out.append(f"            inputLocal[q * {tilePixels} + p] = (gx >= 0 && gx < {width} && gy >= 0 && gy < {height})")
     out.append(f"                ? *(__global const float4*)(input + (gy * {width} + gx) * {channels}"
                f" + 4 * (s * {sliceQuads} + q))")
     out.append("                : (float4)(0.0f);")
