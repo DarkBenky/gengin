@@ -104,6 +104,18 @@ def layer_norm_forward(x, gamma, beta, params):
                         float(params.get("eps", 1e-5)))
 
 
+def affine_forward(x, scale, shift, params):
+    """x * scale + shift per dimension: what F.batch_norm folds to at inference."""
+    rows, dim = params["rows"], params["dim"]
+    return x.view(rows, dim) * scale + shift
+
+
+def global_avg_forward(x, params):
+    """mean over the whole map per channel: [H, W, C] -> [C]."""
+    h, w, c = params["height"], params["width"], params["channels"]
+    return x.view(h, w, c).mean(dim=(0, 1))
+
+
 def softmax_forward(x):
     return torch.softmax(x, dim=0)
 
@@ -135,6 +147,10 @@ def run_layer(layer, x, weights, bias):
         return embedding_forward(x, weights, params)
     if kind == "layernorm":
         return layer_norm_forward(x, weights, bias, params).reshape(-1)
+    if kind == "affine":
+        return affine_forward(x, weights, bias, params).reshape(-1)
+    if kind == "globalavg":
+        return global_avg_forward(x, params)
     if kind == "softmax":
         return softmax_forward(x)
     if kind == "softmaxRows":
@@ -172,6 +188,8 @@ def make_input(kind, params, gen):
         count = params["rows"] * params["count"]
     elif kind == "layernorm":
         count = params["rows"] * params["dim"]
+    elif kind == "affine":
+        count = params["rows"] * params["dim"]
     elif kind == "shuffle":
         count = (params["width"] * params["height"] * params["channels"] *
                  params["upscale"] ** 2)
@@ -198,6 +216,10 @@ def make_weights(kind, params, gen):
         # torch's defaults are ones/zeros; perturb both so the affine path matters.
         return (1.0 + torch.randn(params["dim"], generator=gen, dtype=torch.float32) * 0.1,
                 torch.randn(params["dim"], generator=gen, dtype=torch.float32) * 0.1)
+    if kind == "affine":
+        # a folded BatchNorm's scale sits near 1 and its shift near 0
+        return (1.0 + torch.randn(params["dim"], generator=gen, dtype=torch.float32) * 0.2,
+                torch.randn(params["dim"], generator=gen, dtype=torch.float32) * 0.2)
     return None, None
 
 

@@ -89,7 +89,8 @@ ACTIVATIONS = {"relu": 0, "sigmoid": 1, "tanh": 2, "none": 3, "silu": 4, "gelu":
 ACTIVATION_NAMES = ("relu", "sigmoid", "tanh", "none", "silu", "gelu")
 
 # Init() arity per kind: 2 = weights + bias, 1 = weights only, 0 = weightless.
-WEIGHT_ARITY = {"conv": 2, "dense": 2, "denseRows": 2, "embedding": 1, "layernorm": 2}
+WEIGHT_ARITY = {"conv": 2, "dense": 2, "denseRows": 2, "embedding": 1, "layernorm": 2,
+                "affine": 2}
 # Kinds whose Forward takes the manifest scalar as its last argument.
 SCALAR_ARG = {"layernorm"}
 
@@ -173,6 +174,21 @@ def layernorm(rows, dim, eps=1e-5, seed=None, absTol=None, relTol=None):
             "absTol": absTol, "relTol": relTol}
 
 
+def affine(rows, dim, seed=None, absTol=None, relTol=None):
+    """x * scale + shift per dimension: a BatchNorm folded for inference."""
+    return {"kind": "affine", "params": {"rows": rows, "dim": dim},
+            "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
+            "absTol": absTol, "relTol": relTol}
+
+
+def globalavg(width, height, channels, seed=None, absTol=None, relTol=None):
+    """Mean over the whole map per channel: [H, W, C] -> [C]."""
+    return {"kind": "globalavg",
+            "params": {"width": width, "height": height, "channels": channels},
+            "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
+            "absTol": absTol, "relTol": relTol}
+
+
 def shuffle(width, height, channels, upscale=2, seed=None, absTol=None, relTol=None):
     """torch.nn.PixelShuffle(upscale): (H,W,C*r^2) -> (H*r,W*r,C), channels-last."""
     return {"kind": "shuffle",
@@ -223,6 +239,11 @@ def config_id(spec):
                  "n%d" % params["count"]]
     elif kind == "layernorm":
         parts = ["m%d" % params["rows"], "d%d" % params["dim"]]
+    elif kind == "affine":
+        parts = ["m%d" % params["rows"], "d%d" % params["dim"]]
+    elif kind == "globalavg":
+        parts = ["w%d" % params["width"], "h%d" % params["height"],
+                 "c%d" % params["channels"]]
     elif kind in ("shuffle", "bilinear"):
         parts = ["w%d" % params["width"], "h%d" % params["height"],
                  "c%d" % params["channels"], "r%d" % params["upscale"]]
@@ -267,6 +288,10 @@ def _layer_tag(layer):
         return "e%dx%dx%d" % (params["vocab"], params["dim"], params["count"])
     if kind == "layernorm":
         return "ln%dx%d" % (params["rows"], params["dim"])
+    if kind == "affine":
+        return "af%dx%d" % (params["rows"], params["dim"])
+    if kind == "globalavg":
+        return "ga%dx%dx%d" % (params["width"], params["height"], params["channels"])
     return "s%d" % params["count"]
 
 
@@ -294,6 +319,10 @@ def layer_output_floats(spec):
         return params["count"] * params["dim"]
     if kind == "layernorm":
         return params["rows"] * params["dim"]
+    if kind == "affine":
+        return params["rows"] * params["dim"]
+    if kind == "globalavg":
+        return params["channels"]
     if kind in ("shuffle", "bilinear"):
         return ((params["width"] * params["upscale"]) * (params["height"] * params["upscale"]) *
                 params["channels"])
@@ -314,6 +343,8 @@ def layer_input_floats(spec):
     if kind == "embedding":
         return params["count"]
     if kind == "layernorm":
+        return params["rows"] * params["dim"]
+    if kind == "affine":
         return params["rows"] * params["dim"]
     if kind == "shuffle":
         r = params["upscale"]
@@ -393,6 +424,15 @@ def config_work(spec):
         rows, d = params["rows"], params["dim"]
         flops = 6.0 * rows * d  # sum, squared deviation, normalize+affine
         bytes_ = 4.0 * (rows * d + 2 * d + rows * d)
+    elif kind == "affine":
+        rows, d = params["rows"], params["dim"]
+        flops = 2.0 * rows * d  # one multiply-add per element
+        bytes_ = 4.0 * (rows * d + 2 * d + rows * d)
+    elif kind == "globalavg":
+        w, h, c = params["width"], params["height"], params["channels"]
+        out = c
+        flops = float(w * h * c)
+        bytes_ = 4.0 * (w * h * c + out)
     elif kind == "shuffle":
         w, h, c, r = (params["width"], params["height"], params["channels"],
                       params["upscale"])
@@ -462,6 +502,12 @@ SUITES = {
         layernorm(32, 128),
         layernorm(4, 7),
         layernorm(1, 4096),
+        affine(32, 128),
+        affine(8, 7),
+        affine(1, 4096),
+        globalavg(7, 7, 256),
+        globalavg(28, 28, 16),
+        globalavg(4, 4, 6),
         softmax(10),
         softmax(100),
         softmaxRows(8, 10),
@@ -690,6 +736,13 @@ def _helper_names(spec):
         tag = "M%d_D%d" % (params["rows"], params["dim"])
         return ("KGenLayerNorm_m%d_d%d" % (params["rows"], params["dim"]),
                 "KGENLN_%s_GAMMA_FLOATS" % tag, "KGENLN_%s_BETA_FLOATS" % tag)
+    if kind == "affine":
+        tag = "M%d_D%d" % (params["rows"], params["dim"])
+        return ("KGenAffine_m%d_d%d" % (params["rows"], params["dim"]),
+                "KGENAFFINE_%s_SCALE_FLOATS" % tag, "KGENAFFINE_%s_SHIFT_FLOATS" % tag)
+    if kind == "globalavg":
+        return ("KGenGlobalAvg_w%d_h%d_c%d" % (params["width"], params["height"],
+                                              params["channels"]), None, None)
     if kind == "shuffle":
         return ("KGenPixelShuffle_w%d_h%d_c%d_r%d" % (params["width"], params["height"],
                                                        params["channels"], params["upscale"]),
@@ -726,6 +779,11 @@ def _generator_args(spec):
                 str(params["count"])]
     elif kind == "layernorm":
         args = ["layernorm", str(params["rows"]), str(params["dim"])]
+    elif kind == "affine":
+        args = ["affine", str(params["rows"]), str(params["dim"])]
+    elif kind == "globalavg":
+        args = ["globalavg", str(params["width"]), str(params["height"]),
+                str(params["channels"])]
     elif kind == "shuffle":
         args = ["pixelshuffle", str(params["width"]), str(params["height"]),
                 str(params["channels"]), str(params["upscale"])]
@@ -778,6 +836,8 @@ def write_shim(configs):
                       "dense": "KGenDenseLayer", "denseRows": "KGenDenseRowsLayer",
                       "embedding": "KGenEmbeddingLayer",
                       "layernorm": "KGenLayerNormLayer",
+                      "affine": "KGenAffineLayer",
+                      "globalavg": "KGenGlobalAvgLayer",
                       "softmax": "KGenSoftmaxLayer",
                       "softmaxRows": "KGenSoftmaxRowsLayer",
                       "shuffle": "KGenPixelShuffleLayer",
@@ -1071,9 +1131,9 @@ def save_baseline(suite_key, generator, doc):
 
 
 def _family(kind):
-    return kind if kind in ("conv", "pool", "avgpool", "dense", "denseRows", "softmax",
-                            "softmaxRows", "shuffle", "bilinear", "embedding",
-                            "layernorm", "chain") else "other"
+    return kind if kind in ("conv", "pool", "avgpool", "globalavg", "dense", "denseRows",
+                            "softmax", "softmaxRows", "shuffle", "bilinear", "embedding",
+                            "layernorm", "affine", "chain") else "other"
 
 
 # ---------------------------------------------------------------------------
@@ -1376,6 +1436,10 @@ def _trackedBlockArgs(cl_path):
             argv = ["embedding", fields["vocab"], fields["dim"], fields["count"]]
         elif name.startswith("cnn2dLayerNorm"):
             argv = ["layernorm", fields["rows"], fields["dim"]]
+        elif name.startswith("cnn2dAffine"):
+            argv = ["affine", fields["rows"], fields["dim"]]
+        elif name.startswith("cnn2dGlobalAvg"):
+            argv = ["globalavg", fields["width"], fields["height"], fields["channels"]]
         else:
             # Silently skipping a block would let refresh drop it from the tracked pair.
             raise RuntimeError("no generator arguments for tracked kernel %s" % name)

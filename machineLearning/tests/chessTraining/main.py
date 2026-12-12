@@ -1,21 +1,32 @@
-from datasets import load_dataset
-import chess
-import numpy as np
-from pprint import pprint
+import os
+import warnings
+os.environ["HF_HUB_VERBOSITY"] = "error"
+warnings.filterwarnings("ignore", message=".*unauthenticated.*")
 
+import numpy as np
+import chess
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
-from torch.utils.data import Dataset, DataLoader
-
+from torch.utils.data import IterableDataset, DataLoader
+from datasets import load_dataset
 import wandb as wb
 
-ds = load_dataset("Lichess/fishnet-evals", split="train", streaming=True)
+SCALE = 400.0
+BATCH = 256
+LR = 1e-3
+WEIGHT_DECAY = 1e-4
+EPOCHS = 20
+STEPS_PER_EPOCH = 2000
+VAL_STEPS = 50
+WORKERS = 8
+TRAIN_FILES = [f"standard_rated_2024_{m:02d}.parquet" for m in range(1, 13)]
+VAL_FILES = [f"standard_rated_2025_{m:02d}.parquet" for m in (1, 2)]
 
 def maskToPlane(mask):
-    return np.array([(mask >> i) & 1 for i in range(64)], dtype=np.float32).reshape(8, 8)
+    b = np.array([mask], dtype="<u8").view(np.uint8)
+    return np.unpackbits(b, bitorder="little").reshape(8, 8).astype(np.float32)
 
-#output is 24x8x8
+# output is 24x8x8
 def createBoardRepresentation(board: chess.Board):
     t = np.zeros((24, 8, 8), dtype=np.float32)
 
@@ -23,7 +34,7 @@ def createBoardRepresentation(board: chess.Board):
     attacks = [0, 0]
     for sq, p in board.piece_map().items():
         t[p.piece_type - 1 + (0 if p.color else 6), sq // 8, sq % 8] = 1
-        attacks[0 if p.color else 1] |= board.attacks_mask(sq)
+        attacks[0 if p.color else 1] |= int(board.attacks_mask(sq))
 
     # 12: side to move
     t[12] = 1.0 if board.turn else 0.0
@@ -61,83 +72,101 @@ def createBoardRepresentation(board: chess.Board):
 def labelFromRow(cp, mate):
     if mate is not None:
         return 1.0 if mate > 0 else -1.0
-    return float(np.tanh(cp / 400.0))
+    return float(np.tanh(cp / SCALE))
 
-class ChessDataset(Dataset):
-    def __init__(self, ds, transform=None):
-        self.ds = ds
-        self.transform = transform
+class ChessStream(IterableDataset):
+    def __init__(self, files, shuffle):
+        self.files = files
+        self.shuffle = shuffle
 
-    def __len__(self):
-        return len(self.ds)
-
-    def __getitem__(self, idx):
-        e = self.ds[idx]
-        board = chess.Board(e["fen"])
-        t = createBoardRepresentation(board)
-        if self.transform:
-            t = self.transform(t)
-        return t, labelFromRow(e["cp"], e["mate"])
+    def __iter__(self):
+        # HF splits shards across dataloader workers by itself
+        ds = load_dataset("Lichess/fishnet-evals", data_files=self.files,
+                          split="train", streaming=True)
+        if self.shuffle:
+            ds = ds.shuffle(buffer_size=20000)
+        for e in ds:
+            board = chess.Board(e["fen"])
+            x = torch.from_numpy(createBoardRepresentation(board))
+            y = torch.tensor(labelFromRow(e["cp"], e["mate"]), dtype=torch.float32)
+            yield x, y
 
 class Model(nn.Module):
-    def __init__(self, layers=4, kernelSize=3, kernels=32):
-        super(Model, self).__init__()
-        self.conv = nn.Sequential(
-            nn.Conv2d(24, kernels, kernelSize),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-            *[nn.Sequential(
-                nn.Conv2d(kernels, kernels, kernelSize),
-                nn.ReLU(),
-                nn.MaxPool2d(2)
-            ) for _ in range(layers)]
-        )
+    def __init__(self, layers=4, kernels=64):
+        super().__init__()
+        blocks = [nn.Conv2d(24, kernels, 3, padding=1), nn.BatchNorm2d(kernels), nn.ReLU()]
+        for _ in range(layers - 1):
+            blocks += [nn.Conv2d(kernels, kernels, 3, padding=1), nn.BatchNorm2d(kernels), nn.ReLU()]
+        self.conv = nn.Sequential(*blocks)
         self.fc = nn.Sequential(
-            nn.Linear(kernels * 4 * 4, 256),
+            nn.Flatten(),
+            nn.Linear(kernels * 64, 256),
             nn.ReLU(),
-            nn.Linear(256, 1)
+            nn.Linear(256, 1),
+            nn.Tanh(),
         )
-    
+
     def forward(self, x):
-        x = self.conv(x)
-        x = x.view(-1, self.num_flat_features(x))
-        return self.fc(x)
+        return self.fc(self.conv(x)).squeeze(1)
 
-    def num_flat_features(self, x):
-        size = x.size()[1:]  # all dimensions except the batch dimension
-        num_features = 1
-        for s in size:
-            num_features *= s
-        return num_features
+def evalModel(model, device):
+    model.eval()
+    loader = DataLoader(ChessStream(VAL_FILES, shuffle=False), batch_size=BATCH, num_workers=0)
+    lossSum, signOk, n = 0.0, 0.0, 0
+    with torch.no_grad():
+        for i, (x, y) in enumerate(loader):
+            if i >= VAL_STEPS:
+                break
+            x, y = x.to(device), y.to(device)
+            p = model(x)
+            lossSum += nn.functional.mse_loss(p, y).item()
+            signOk += (torch.sign(p) == torch.sign(y)).float().mean().item()
+            n += 1
+    model.train()
+    return lossSum / max(n, 1), signOk / max(n, 1)
 
-EPOCHS = 10
-STEPS = 1000
-WEIGHT_DECAY = 0.0001
-LEARNING_RATE = 0.001
+def main():
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    wb.init(project="chessEval", config={
+        "scale": SCALE, "batch": BATCH, "lr": LR, "weightDecay": WEIGHT_DECAY,
+        "stepsPerEpoch": STEPS_PER_EPOCH, "trainFiles": TRAIN_FILES, "valFiles": VAL_FILES,
+    })
+    # uploads all .py files next to this script to the run
+    wb.run.log_code(root=os.path.dirname(os.path.abspath(__file__)),
+                    include_fn=lambda p: p.endswith(".py"))
+
+    model = Model().to(device)
+    wb.watch(model, log="gradients", log_freq=500)
+    opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
+    crit = nn.MSELoss()
+
+    loader = DataLoader(ChessStream(TRAIN_FILES, shuffle=True), batch_size=BATCH,
+                        num_workers=WORKERS, pin_memory=True)
+    it = iter(loader)
+
+    globalStep = 0
+    for epoch in range(EPOCHS):
+        running = 0.0
+        for step in range(STEPS_PER_EPOCH):
+            x, y = next(it)
+            x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+            opt.zero_grad()
+            loss = crit(model(x), y)
+            loss.backward()
+            opt.step()
+
+            running += loss.item()
+            globalStep += 1
+            if step % 50 == 49:
+                wb.log({"train/loss": running / 50, "epoch": epoch}, step=globalStep)
+                running = 0.0
+
+        valLoss, valSign = evalModel(model, device)
+        wb.log({"val/loss": valLoss, "val/signAcc": valSign}, step=globalStep)
+        print(f"epoch {epoch + 1} val loss {valLoss:.4f} signAcc {valSign:.3f}")
+
+        torch.save(model.state_dict(), "model.pt")
+        wb.save("model.pt")
 
 if __name__ == "__main__":
-    wb.init(project="chessEval")
-    model = Model(layers=3)
-    optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE, weight_decay=WEIGHT_DECAY, amsgrad=True)
-    criterion = nn.BCEWithLogitsLoss()
-
-    dataset = ChessDataset(ds, transform=None)
-    dataloader = DataLoader(dataset, batch_size=16, shuffle=True)
-
-    for epoch in range(100):
-        running_loss = 0.0
-        for i, data in enumerate(dataloader, 0):
-            inputs, labels = data
-
-            optimizer.zero_grad()
-
-            outputs = model(inputs)
-            loss = criterion(outputs, labels.unsqueeze(1))
-            loss.backward()
-            optimizer.step()
-
-            running_loss += loss.item()
-            if i % 10 == 9:
-                print(f"[{epoch + 1}, {i + 1:5d}] loss: {running_loss / 10:.3f}")
-                running_loss = 0.0
-        print(f"Epoch {epoch} complete")
+    main()

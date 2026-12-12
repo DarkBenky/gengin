@@ -111,3 +111,4 @@ machineLearning/sr_weights.json
 machineLearning/weights.json
 .agents/skills/developing-with-streamlit
 .claude/skills/developing-with-streamlit
+machineLearning/tests/chessTraining/wandb/
