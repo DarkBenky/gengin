@@ -61,6 +61,9 @@
 // Partial lead: trusting the full target velocity over-commits the pass when a
 // jinking or reversing target turns out of the predicted point.
 #define TARGET_LEAD_GAIN 0.3f
+// A partial lead hedges a reversing target at long range; inside this range the
+// lead error is what decides the pass, so ramp to the full collision course.
+#define TERMINAL_LEAD_RANGE 700.0f
 
 #define TERMINAL_MISS_WEIGHT 1.2f
 #define TERMINAL_MISS_RANGE_FRACTION 0.25f
@@ -209,7 +212,7 @@ static inline float flightPathMissDistance(float3 velocity, float3 toTarget) {
 
 // The rollout window is far shorter than the time a banked turn takes to pay
 // off, so the arc it is already on is carried on at its own turn rate and scored.
-static inline float extendedFlightPathMiss(const Plane *start, const Plane *simPlane, float3 predictedTarget, float3 targetVel, float simDeltaTime, int steps) {
+static inline float extendedFlightPathMiss(const Plane *start, const Plane *simPlane, float3 predictedTarget, float3 targetVel, float targetSpeed, float simDeltaTime, int steps) {
 	float3 v0 = start->velocity;
 	float3 v1 = simPlane->velocity;
 	float speed0 = Float3_Length(v0);
@@ -226,11 +229,10 @@ static inline float extendedFlightPathMiss(const Plane *start, const Plane *simP
 	axis = axisLen > 1e-5f ? Float3_Scale(axis, 1.0f / axisLen) : (float3){0.0f, 1.0f, 0.0f, 0.0f};
 
 	const float stepDt = EXT_MISS_HORIZON / (float)EXT_MISS_STEPS;
-	// targetVel is ctrl->targetVelocity already scaled by TARGET_LEAD_GAIN, the
-	// same gain the rollout advances the target by; undoing it keeps this
-	// threshold in metres per second.  Samples are counted, not their spacing,
-	// so a target below an eighth of the trust speed keeps the exact arc it had.
-	float targetSpeed = Float3_Length(targetVel) / TARGET_LEAD_GAIN;
+	// targetSpeed is the target's true speed in metres per second; targetVel is
+	// the lead-scaled velocity the rollout advances it by.  Samples are counted,
+	// not their spacing, so a target below an eighth of the trust speed keeps the
+	// exact arc it had.
 	int arcSteps = EXT_MISS_STEPS - (int)(EXT_MISS_SHED_STEPS * fminf(targetSpeed / EXT_MISS_TRUST_SPEED, 1.0f) + 0.5f);
 	if (arcSteps < 1) {
 		arcSteps = 1;
@@ -340,7 +342,7 @@ static float evaluateLossV2PlusTuned2(const Controller *ctrl, float values[3], f
 	float alignVelChord = Float3_Length(Float3_Sub(Float3_Normalize(simPlane.velocity), Float3_Normalize(Float3_Sub(target, simPlane.position))));
 	float terminalMiss = flightPathMissDistance(simPlane.velocity, Float3_Sub(predictedTarget, simPlane.position));
 	terminalMiss = fminf(terminalMiss, TERMINAL_MISS_RANGE_FRACTION * currentDist);
-	float extendedMiss = extendedFlightPathMiss(&ctrl->plane, &simPlane, predictedTarget, targetVel, simDeltaTime, ctrl->LookaheadSteps);
+	float extendedMiss = extendedFlightPathMiss(&ctrl->plane, &simPlane, predictedTarget, targetVel, Float3_Length(ctrl->targetVelocity), simDeltaTime, ctrl->LookaheadSteps);
 
 	float distImprovement = (finalDist - currentDist) * 0.45f + (minDist - currentDist) * 1.10f;
 	float overshootTerm = (finalDist - minDist) * 1.0f;
@@ -396,7 +398,7 @@ static float evaluateLossV2PlusTuned2Manoeuver(const Controller *ctrl, float val
 	float alignVelChord = Float3_Length(Float3_Sub(Float3_Normalize(simPlane.velocity), Float3_Normalize(Float3_Sub(target, simPlane.position))));
 	float terminalMiss = flightPathMissDistance(simPlane.velocity, Float3_Sub(predictedTarget, simPlane.position));
 	terminalMiss = fminf(terminalMiss, TERMINAL_MISS_RANGE_FRACTION * currentDist);
-	float extendedMiss = extendedFlightPathMiss(&ctrl->plane, &simPlane, predictedTarget, targetVel, simDeltaTime, ctrl->LookaheadSteps);
+	float extendedMiss = extendedFlightPathMiss(&ctrl->plane, &simPlane, predictedTarget, targetVel, Float3_Length(ctrl->targetVelocity), simDeltaTime, ctrl->LookaheadSteps);
 
 	float distImprovement = (finalDist - currentDist) * 0.45f + (minDist - currentDist) * 1.10f;
 	float overshootTerm = (finalDist - minDist) * 1.0f;
@@ -445,6 +447,11 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 	ctrl->prevTarget = target;
 
 	float3 targetVel = Float3_Scale(ctrl->targetVelocity, TARGET_LEAD_GAIN);
+	float rangeToTarget = Float3_Length(Float3_Sub(target, ctrl->plane.position));
+	if (rangeToTarget < TERMINAL_LEAD_RANGE) {
+		float terminalLead = TARGET_LEAD_GAIN + (1.0f - TARGET_LEAD_GAIN) * (1.0f - rangeToTarget / TERMINAL_LEAD_RANGE);
+		targetVel = Float3_Scale(ctrl->targetVelocity, terminalLead);
+	}
 	ControllerLossFn lossFn = Float3_Length(ctrl->targetAccel) > TARGET_MANOEUVER_ACCEL ? evaluateLossV2PlusTuned2Manoeuver : evaluateLossV2PlusTuned2;
 
 	float values[3]; // yaw, pitch, roll
