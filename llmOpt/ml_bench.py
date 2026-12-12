@@ -104,6 +104,14 @@ def pool(width, height, channels, poolSize, seed=None):
             "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed}
 
 
+def avgpool(width, height, channels, poolSize, seed=None, absTol=None, relTol=None):
+    """Mean over non-overlapping poolSize windows, channels-last."""
+    return {"kind": "avgpool", "params": {"width": width, "height": height,
+                                          "channels": channels, "poolSize": poolSize},
+            "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
+            "absTol": absTol, "relTol": relTol}
+
+
 def dense(inputFloats, outputFloats, act="relu", acc=0, seed=None, absTol=None,
           relTol=None, inputScale=None):
     params = {"inputFloats": inputFloats, "outputFloats": outputFloats}
@@ -173,6 +181,9 @@ def config_id(spec):
     elif kind == "pool":
         parts = ["w%d" % params["width"], "h%d" % params["height"],
                  "c%d" % params["channels"], "p%d" % params["poolSize"]]
+    elif kind == "avgpool":
+        parts = ["w%d" % params["width"], "h%d" % params["height"],
+                 "c%d" % params["channels"], "p%d" % params["poolSize"]]
     elif kind == "dense":
         parts = ["i%d" % params["inputFloats"], "o%d" % params["outputFloats"]]
     elif kind == "denseRows":
@@ -207,6 +218,9 @@ def _layer_tag(layer):
     if kind == "pool":
         return "p%dx%dx%dq%d" % (params["width"], params["height"], params["channels"],
                                  params["poolSize"])
+    if kind == "avgpool":
+        return "ap%dx%dx%dq%d" % (params["width"], params["height"], params["channels"],
+                                  params["poolSize"])
     if kind == "dense":
         return "d%d>%d" % (params["inputFloats"], params["outputFloats"])
     if kind == "denseRows":
@@ -229,6 +243,9 @@ def layer_output_floats(spec):
     if kind == "conv":
         return params["width"] * params["height"] * params["filters"]
     if kind == "pool":
+        return ((params["width"] // params["poolSize"]) *
+                (params["height"] // params["poolSize"]) * params["channels"])
+    if kind == "avgpool":
         return ((params["width"] // params["poolSize"]) *
                 (params["height"] // params["poolSize"]) * params["channels"])
     if kind == "dense":
@@ -308,6 +325,12 @@ def config_work(spec):
         out = (w // p) * (h // p) * c
         flops = float((p * p - 1) * out)
         bytes_ = 4.0 * (w * h * c + out)
+    elif kind == "avgpool":
+        w, h, c, p = (params["width"], params["height"], params["channels"],
+                      params["poolSize"])
+        out = (w // p) * (h // p) * c
+        flops = float((p * p - 1) * out)
+        bytes_ = 4.0 * (w * h * c + out)
     elif kind == "dense":
         i, o = params["inputFloats"], params["outputFloats"]
         flops = 2.0 * i * o
@@ -369,6 +392,9 @@ SUITES = {
         pool(28, 28, 8, 4),
         pool(54, 54, 3, 3),
         pool(14, 14, 32, 2),
+        avgpool(28, 28, 16, 2),
+        avgpool(28, 28, 1, 2),
+        avgpool(54, 54, 3, 3),
         dense(1568, 128, act="relu"),
         dense(128, 10, act="none"),
         dense(4096, 512, act="relu"),
@@ -579,6 +605,10 @@ def _helper_names(spec):
         return ("KGenPool_w%d_h%d_c%d_p%d" % (params["width"], params["height"],
                                               params["channels"], params["poolSize"]),
                 None, None)
+    if kind == "avgpool":
+        return ("KGenAvgPool_w%d_h%d_c%d_p%d" % (params["width"], params["height"],
+                                                 params["channels"], params["poolSize"]),
+                None, None)
     if kind == "dense":
         tag = "I%d_O%d" % (params["inputFloats"], params["outputFloats"])
         return ("KGenDense_i%d_o%d" % (params["inputFloats"], params["outputFloats"]),
@@ -611,6 +641,9 @@ def _generator_args(spec):
                 str(params["channels"]), str(params["filterSize"]), str(params["filters"])]
     elif kind == "pool":
         args = ["pool", str(params["width"]), str(params["height"]),
+                str(params["channels"]), str(params["poolSize"])]
+    elif kind == "avgpool":
+        args = ["avgpool", str(params["width"]), str(params["height"]),
                 str(params["channels"]), str(params["poolSize"])]
     elif kind == "dense":
         args = ["dense", str(params["inputFloats"]), str(params["outputFloats"])]
@@ -667,6 +700,7 @@ def write_shim(configs):
         for li, layer in enumerate(layers):
             prefix, weight_macro, bias_macro = _helper_names(layer)
             struct = {"conv": "KGenConvLayer", "pool": "KGenPoolLayer",
+                      "avgpool": "KGenAvgPoolLayer",
                       "dense": "KGenDenseLayer", "denseRows": "KGenDenseRowsLayer",
                       "softmax": "KGenSoftmaxLayer",
                       "softmaxRows": "KGenSoftmaxRowsLayer",
@@ -942,7 +976,7 @@ def save_baseline(suite_key, generator, doc):
 
 
 def _family(kind):
-    return kind if kind in ("conv", "pool", "dense", "denseRows", "softmax",
+    return kind if kind in ("conv", "pool", "avgpool", "dense", "denseRows", "softmax",
                             "softmaxRows", "shuffle", "bilinear", "chain") else "other"
 
 
@@ -1209,6 +1243,9 @@ def _trackedBlockArgs(cl_path):
                     fields["filterSize"], fields.get("filters", "1")]
         elif name.startswith("cnn2dMaxPool"):
             argv = ["pool", fields["width"], fields["height"], fields["channels"],
+                    fields["poolSize"]]
+        elif name.startswith("cnn2dAvgPool"):
+            argv = ["avgpool", fields["width"], fields["height"], fields["channels"],
                     fields["poolSize"]]
         elif name.startswith("cnn2dDenseRows"):
             argv = ["denserows", fields["rows"], fields["inputFloats"],

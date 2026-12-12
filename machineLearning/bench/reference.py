@@ -51,6 +51,14 @@ def pool_forward(x, params):
     return y.squeeze(0).permute(1, 2, 0)
 
 
+def avg_pool_forward(x, params):
+    """Non-overlapping mean pool: stride == kernel, no padding."""
+    size = params["poolSize"]
+    x_t = x.permute(2, 0, 1).unsqueeze(0)
+    y = F.avg_pool2d(x_t, size)
+    return y.squeeze(0).permute(1, 2, 0)
+
+
 def pixel_shuffle_forward(x, params):
     """torch.nn.PixelShuffle(r) on a channels-last tensor: [H,W,C*r^2] -> [H*r,W*r,C]."""
     r = params["upscale"]
@@ -100,6 +108,9 @@ def run_layer(layer, x, weights, bias):
     if kind == "pool":
         return pool_forward(x.view(params["height"], params["width"], params["channels"]),
                             params).reshape(-1)
+    if kind == "avgpool":
+        return avg_pool_forward(x.view(params["height"], params["width"], params["channels"]),
+                                params).reshape(-1)
     if kind == "dense":
         return dense_forward(x, weights, bias, act)
     if kind == "denseRows":
