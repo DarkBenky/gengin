@@ -56,4 +56,8 @@ for model in demo srtail; do
     || die "model parity failed for $model"
 done
 
+step "random shapes"
+python3 machineLearning/bench/fuzz.py --count "${ML_FUZZ_COUNT:-3}" \
+  || die "fuzz found a mismatching shape (the replay command is above)"
+
 printf '\n[ml-verify] OK\n'

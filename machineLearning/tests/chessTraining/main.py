@@ -159,6 +159,21 @@ def main():
                     include_fn=lambda p: p.endswith(".py"))
 
     model = Model(layers=LAYERS, kernels=KERNELS).to(device)
+
+    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    frozen = sum(p.numel() for p in model.parameters() if not p.requires_grad)
+    buffers = sum(b.numel() for b in model.buffers())  # BatchNorm running stats
+    sizeMb = (sum(p.numel() * p.element_size() for p in model.parameters())
+              + sum(b.numel() * b.element_size() for b in model.buffers())) / 1024**2
+    wb.config.update({
+        "params/trainable": trainable,
+        "params/nonTrainable": frozen,
+        "params/buffers": buffers,
+        "params/total": trainable + frozen,
+        "params/sizeMb": round(sizeMb, 2),
+    })
+    print(f"trainable {trainable:,} | non-trainable {frozen:,} | buffers {buffers:,} | {sizeMb:.1f} MB")
+
     wb.watch(model, log="gradients", log_freq=500)
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
     crit = nn.MSELoss()
