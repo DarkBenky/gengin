@@ -53,7 +53,6 @@ void SimObjToRenderObj(Plane *simPlane, Object *renderObj, Camera *camera, Input
 	float AileronPct = planeGetAileronPct(simPlane);
 	float elevatorPct = planeGetElevatorPct(simPlane);
 	float rudderPct = planeGetRudderPct(simPlane);
-	float flapPct = planeGetFlapPct(simPlane);
 
 	if (input->keys[KB_KEY_S])
 		planeSetElevatorPct(simPlane, fminf(100.0f, elevatorPct + 10.0f));
@@ -121,7 +120,6 @@ int main() {
 	CreateObjectBVH(plane, &plane->bvh);
 	Object_UpdateWorldBounds(plane);
 
-	uint32 palaceSceneIndex = (uint32)scene.count;
 	Object *palace = ObjectList_Add(&scene);
 	LoadObj("assets/models/palace2.bin", palace, &matLib);
 	palace->position = (float3){-15.0f, 0.0f, 15.0f};
