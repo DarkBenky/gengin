@@ -102,14 +102,15 @@ PR is NOT a candidate:
 - `ml_scenarios()` — every suite, every config id/shape, and whether a baseline
   is pinned for it on this GPU.  Call it first.
 - `ml_bench(suite, reps, configs, kind, capture_baseline)` — the main loop.
-  Suites: `smoke` (4 cheap configs, seconds), `core` (39, the default),
+  Suites: `smoke` (4 cheap configs, seconds), `core` (49, the default),
   `stress` (9 large shapes), `edges` (10 awkward shapes), `chain` (3
   multi-layer graphs), `upscale` (26, pixel shuffle, bilinear upscale and the
   SR net's 128x128 upscaler layers), `srnet` (23, the two SR training nets:
   64->256 scale 4 and 128->256 scale 2 at C=256, plus smaller-HR and C=128
-  variants), `all` (102, every suite merged without duplicates).  Layer families:
-  conv, pool (max), avgpool, dense, denseRows (one weight matrix over N rows),
-  softmax, softmaxRows (one row per work group), embedding (int32 gather),
+  variants), `all` (112, every suite merged without duplicates).  Layer families:
+  conv, pool (max), avgpool, globalavg, dense, denseRows (one weight matrix over
+  N rows), softmax, softmaxRows (one row per work group), layernorm (eps is a
+  runtime scalar), affine (folded BatchNorm), embedding (int32 gather),
   shuffle, bilinear, chain.  Activations: relu, sigmoid, tanh, silu, gelu,
   none.
   Every run regenerates the kernels, compiles
@@ -169,9 +170,17 @@ training compute — then work the next largest family you can measure:
    `stride == 1`, and the activation are all known when the kernel is emitted.
    Emit a specialized kernel body per case instead of one generic body with
    runtime switches.  This is exactly what `ml_parity` exists to police.
-6. Reduce redundant work in pool/dense/softmax/pixel shuffle/bilinear bodies
-   (bounds checks, redundant loads, `exp`/`tanh` per element) — cheap kernels,
-   but they are pure generated code and the wins are usually simple.
+6. Reduce redundant work in pool/avgpool/globalavg/dense/softmax/softmaxRows/
+   layernorm/affine/embedding/pixel shuffle/bilinear bodies (bounds checks,
+   redundant loads, `exp`/`tanh`/`erf` per element, the second pass a layer-norm
+   takes over its row, the four separate channel reductions in global average) —
+   cheap kernels, but they are pure generated code and the wins are usually
+   simple.
+7. The row-per-work-group kernels (`softmaxRows`, `layernorm`, `globalavg`) all
+   reduce in `__local` with a tree whose size is `nextPow2(min(n, 256))`.  For
+   short rows that is more lanes than data (a 7-wide row with 8 lanes), so check
+   whether a smaller group, a warp-shuffle reduction, or one work item per row
+   beats it — `rows` supplies the parallelism, so underusing lanes is cheap.
 
 Do not re-derive what a previous session already recorded in
 `codebase_context.md`; extend it with your numbers instead.
