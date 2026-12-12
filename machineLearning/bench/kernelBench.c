@@ -21,7 +21,7 @@
 #include <stdio.h>
 #include <time.h>
 
-#define ML_MAX_CONFIGS 96
+#define ML_MAX_CONFIGS 256 // the merged `all` suite is already 87 rows; mlReadManifest rejects overflow
 #define ML_DEFAULT_REPS 20
 #define ML_DEFAULT_WARMUP 2
 #define ML_MAX_SHAPE 512
@@ -159,7 +159,7 @@ static CL_Context mlCreateContext(char *outPlatform, size_t platformLen,
 		ctx.device = fallbackDevice;
 		char pname[256] = {0};
 		clGetPlatformInfo(ctx.platform, CL_PLATFORM_NAME, sizeof(pname), pname, NULL);
-		clGetDeviceInfo(ctx.device, CL_DEVICE_NAME, sizeof(cl_device_type), outDevice, NULL);
+		clGetDeviceInfo(ctx.device, CL_DEVICE_NAME, deviceLen, outDevice, NULL);
 		snprintf(outPlatform, platformLen, "%s", pname);
 		ctx.context = clCreateContext(NULL, 1, &ctx.device, NULL, NULL, NULL);
 		ctx.queue = clCreateCommandQueue(ctx.context, ctx.device, 0, NULL);
@@ -269,9 +269,14 @@ static int mlReadManifest(const char *path) {
 		return 1;
 	}
 	char line[4096];
-	while (fgets(line, sizeof(line), fh) != NULL && configCount < ML_MAX_CONFIGS) {
+	int overflow = 0;
+	while (fgets(line, sizeof(line), fh) != NULL) {
 		if (line[0] == '#' || line[0] == '\n') {
 			continue;
+		}
+		if (configCount >= ML_MAX_CONFIGS) {
+			overflow = 1;
+			break;
 		}
 		MlConfig *c = &configs[configCount];
 		char dataDir[ML_MAX_PATH] = {0};
@@ -288,6 +293,10 @@ static int mlReadManifest(const char *path) {
 		configCount++;
 	}
 	fclose(fh);
+	if (overflow) {
+		MlLogError("manifest %s has more than ML_MAX_CONFIGS (%d) configs", path, ML_MAX_CONFIGS);
+		return 1;
+	}
 	return configCount == 0 ? 1 : 0;
 }
 

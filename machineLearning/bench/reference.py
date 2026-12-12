@@ -75,6 +75,11 @@ def dense_forward(x, w, b, act):
     return activation(w @ x + b, act)
 
 
+def dense_rows_forward(x, w, b, params, act):
+    """x: [rows, in] -> [rows, out]; one weight matrix shared by every row."""
+    return activation(x.view(params["rows"], params["inputFloats"]) @ w.t() + b, act)
+
+
 def softmax_forward(x):
     return torch.softmax(x, dim=0)
 
@@ -92,6 +97,8 @@ def run_layer(layer, x, weights, bias):
                             params).reshape(-1)
     if kind == "dense":
         return dense_forward(x, weights, bias, act)
+    if kind == "denseRows":
+        return dense_rows_forward(x, weights, bias, params, act).reshape(-1)
     if kind == "softmax":
         return softmax_forward(x)
     if kind == "shuffle":
@@ -112,6 +119,8 @@ def make_input(kind, params, gen):
     scale = float(params.get("inputScale", 1.0))
     if kind == "dense":
         count = params["inputFloats"]
+    elif kind == "denseRows":
+        count = params["rows"] * params["inputFloats"]
     elif kind == "softmax":
         count = params["count"]
     elif kind == "shuffle":
@@ -128,7 +137,7 @@ def make_weights(kind, params, gen):
         n, k, c = params["filters"], params["filterSize"], params["channels"]
         return (torch.randn(n, k, k, c, generator=gen, dtype=torch.float32) * 0.2,
                 torch.randn(n, generator=gen, dtype=torch.float32) * 0.1)
-    if kind == "dense":
+    if kind in ("dense", "denseRows"):
         return (torch.randn(params["outputFloats"], params["inputFloats"], generator=gen,
                             dtype=torch.float32) * 0.1,
                 torch.randn(params["outputFloats"], generator=gen, dtype=torch.float32) * 0.1)

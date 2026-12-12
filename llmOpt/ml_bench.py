@@ -20,6 +20,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,7 @@ WARMUP_DEFAULT = 2
 ABS_TOL_DEFAULT = 1e-4
 REL_TOL_DEFAULT = 1e-3
 SUITE_VERSION = "mlbench-v1"
+BENCH_MAX_CONFIGS = 256  # mirrors ML_MAX_CONFIGS in bench/kernelBench.c
 
 # The bench and the oracle are fixed inputs: changing either invalidates a baseline.
 SUITE_INPUTS = (BENCH_DIR + "/kernelBench.c", BENCH_DIR + "/kernelBench.h",
@@ -111,6 +113,16 @@ def dense(inputFloats, outputFloats, act="relu", acc=0, seed=None, absTol=None,
             "accumulate": acc, "seed": seed, "absTol": absTol, "relTol": relTol}
 
 
+def denseRows(rows, inputFloats, outputFloats, act="relu", acc=0, seed=None, absTol=None,
+              relTol=None, inputScale=None):
+    """One weight matrix applied to `rows` independent vectors: [rows,in] -> [rows,out]."""
+    params = {"rows": rows, "inputFloats": inputFloats, "outputFloats": outputFloats}
+    if inputScale is not None:
+        params["inputScale"] = inputScale
+    return {"kind": "denseRows", "params": params, "activation": ACTIVATIONS[act],
+            "accumulate": acc, "seed": seed, "absTol": absTol, "relTol": relTol}
+
+
 def softmax(count, seed=None, absTol=None, relTol=None, inputScale=None):
     params = {"count": count}
     if inputScale is not None:
@@ -154,6 +166,9 @@ def config_id(spec):
                  "c%d" % params["channels"], "p%d" % params["poolSize"]]
     elif kind == "dense":
         parts = ["i%d" % params["inputFloats"], "o%d" % params["outputFloats"]]
+    elif kind == "denseRows":
+        parts = ["m%d" % params["rows"], "i%d" % params["inputFloats"],
+                 "o%d" % params["outputFloats"]]
     elif kind == "softmax":
         parts = ["n%d" % params["count"]]
     elif kind in ("shuffle", "bilinear"):
@@ -162,7 +177,7 @@ def config_id(spec):
     else:
         parts = ["-".join(_layer_tag(layer) for layer in spec.get("layers") or [])]
     act = spec.get("activation", 0)
-    if act and kind in ("conv", "dense"):
+    if act and kind in ("conv", "dense", "denseRows"):
         parts.append(["relu", "sigmoid", "tanh", "none"][act])
     if spec.get("accumulate"):
         parts.append("acc")
@@ -183,6 +198,8 @@ def _layer_tag(layer):
                                  params["poolSize"])
     if kind == "dense":
         return "d%d>%d" % (params["inputFloats"], params["outputFloats"])
+    if kind == "denseRows":
+        return "dr%dx%d>%d" % (params["rows"], params["inputFloats"], params["outputFloats"])
     if kind == "shuffle":
         return "ps%dx%dx%dr%d" % (params["width"], params["height"],
                                   params["channels"], params["upscale"])
@@ -203,6 +220,8 @@ def layer_output_floats(spec):
                 (params["height"] // params["poolSize"]) * params["channels"])
     if kind == "dense":
         return params["outputFloats"]
+    if kind == "denseRows":
+        return params["rows"] * params["outputFloats"]
     if kind == "softmax":
         return params["count"]
     if kind in ("shuffle", "bilinear"):
@@ -216,6 +235,8 @@ def layer_input_floats(spec):
     params = spec["params"]
     if kind == "dense":
         return params["inputFloats"]
+    if kind == "denseRows":
+        return params["rows"] * params["inputFloats"]
     if kind == "softmax":
         return params["count"]
     if kind == "shuffle":
@@ -252,7 +273,7 @@ def config_work(spec):
             if layer["kind"] == "conv":
                 p = layer["params"]
                 weights += p["filters"] * p["filterSize"] * p["filterSize"] * p["channels"] + p["filters"]
-            elif layer["kind"] == "dense":
+            elif layer["kind"] in ("dense", "denseRows"):
                 p = layer["params"]
                 weights += p["outputFloats"] * p["inputFloats"] + p["outputFloats"]
         return total, 4.0 * (head + tail + weights)
@@ -274,6 +295,10 @@ def config_work(spec):
         i, o = params["inputFloats"], params["outputFloats"]
         flops = 2.0 * i * o
         bytes_ = 4.0 * (i + o * i + o + o)
+    elif kind == "denseRows":
+        rows, i, o = params["rows"], params["inputFloats"], params["outputFloats"]
+        flops = 2.0 * rows * i * o
+        bytes_ = 4.0 * (rows * i + o * i + o + rows * o)
     elif kind == "shuffle":
         w, h, c, r = (params["width"], params["height"], params["channels"],
                       params["upscale"])
@@ -327,6 +352,9 @@ SUITES = {
         dense(128, 10, act="none"),
         dense(4096, 512, act="relu"),
         dense(64, 4096, act="relu"),
+        denseRows(8, 1568, 128, act="relu"),
+        denseRows(32, 128, 10, act="none"),
+        denseRows(1, 157, 13, act="sigmoid"),
         softmax(10),
         softmax(100),
     ],
@@ -531,6 +559,11 @@ def _helper_names(spec):
         tag = "I%d_O%d" % (params["inputFloats"], params["outputFloats"])
         return ("KGenDense_i%d_o%d" % (params["inputFloats"], params["outputFloats"]),
                 "KGENDENSE_%s_WEIGHT_FLOATS" % tag, "KGENDENSE_%s_BIAS_FLOATS" % tag)
+    if kind == "denseRows":
+        tag = "M%d_I%d_O%d" % (params["rows"], params["inputFloats"], params["outputFloats"])
+        return ("KGenDenseRows_m%d_i%d_o%d" % (params["rows"], params["inputFloats"],
+                                               params["outputFloats"]),
+                "KGENDR_%s_WEIGHT_FLOATS" % tag, "KGENDR_%s_BIAS_FLOATS" % tag)
     if kind == "shuffle":
         return ("KGenPixelShuffle_w%d_h%d_c%d_r%d" % (params["width"], params["height"],
                                                        params["channels"], params["upscale"]),
@@ -554,6 +587,9 @@ def _generator_args(spec):
                 str(params["channels"]), str(params["poolSize"])]
     elif kind == "dense":
         args = ["dense", str(params["inputFloats"]), str(params["outputFloats"])]
+    elif kind == "denseRows":
+        args = ["denserows", str(params["rows"]), str(params["inputFloats"]),
+                str(params["outputFloats"])]
     elif kind == "shuffle":
         args = ["pixelshuffle", str(params["width"]), str(params["height"]),
                 str(params["channels"]), str(params["upscale"])]
@@ -602,7 +638,8 @@ def write_shim(configs):
         for li, layer in enumerate(layers):
             prefix, weight_macro, bias_macro = _helper_names(layer)
             struct = {"conv": "KGenConvLayer", "pool": "KGenPoolLayer",
-                      "dense": "KGenDenseLayer", "softmax": "KGenSoftmaxLayer",
+                      "dense": "KGenDenseLayer", "denseRows": "KGenDenseRowsLayer",
+                      "softmax": "KGenSoftmaxLayer",
                       "shuffle": "KGenPixelShuffleLayer",
                       "bilinear": "KGenBilinearLayer"}[layer["kind"]]
             var = "s%d_%d" % (index, li)
@@ -644,7 +681,7 @@ def write_shim(configs):
             last = li + 1 == len(states)
             src = sources[li]
             dst = "out" if last else "&m%d_%d" % (index, li)
-            if layer["kind"] in ("conv", "dense"):
+            if layer["kind"] in ("conv", "dense", "denseRows"):
                 activation = layer.get("activation", 0)
                 accumulate = 1 if (last and spec.get("accumulate")) else 0
                 lines.append("    %s_Forward(ctx, &%s, %s, %s, %d, %d);"
@@ -875,8 +912,8 @@ def save_baseline(suite_key, generator, doc):
 
 
 def _family(kind):
-    return kind if kind in ("conv", "pool", "dense", "softmax", "shuffle", "bilinear",
-                            "chain") else "other"
+    return kind if kind in ("conv", "pool", "dense", "denseRows", "softmax",
+                            "shuffle", "bilinear", "chain") else "other"
 
 
 # ---------------------------------------------------------------------------
@@ -976,6 +1013,9 @@ def runBench(generator=GENERATOR_DEFAULT, suite="core", configs=None, kind=None,
     configs = select_configs(suite=suite, configs=configs, kind=kind)
     if not configs:
         raise RuntimeError("no configs selected for suite %r kind %r" % (suite, kind))
+    if len(configs) > BENCH_MAX_CONFIGS:
+        raise RuntimeError("%d configs exceeds the bench cap of %d (ML_MAX_CONFIGS in %s)"
+                           % (len(configs), BENCH_MAX_CONFIGS, BENCH_DIR + "/kernelBench.c"))
     data_root = os.path.join(WORK_DIR, "data", suite)
     os.makedirs(data_root, exist_ok=True)
 
@@ -1057,6 +1097,108 @@ def listConfigs():
         "generator": GENERATOR_DEFAULT, "workDir": WORK_DIR}
 
 
+def baselineReport():
+    """Per-suite baseline inventory plus the stored keys no current suite uses.
+
+    A key is derived from the config list and the bench/oracle sources, so editing
+    any of those orphans every pin captured before the edit; stale keys accumulate
+    forever because nothing prunes them.
+    """
+    cache = _baseline_read()
+    stored = cache.get("suites") or {}
+    current = {}
+    rows = []
+    for name in SUITES:
+        key = suite_hash(select_configs(suite=name))
+        current[key] = name
+        entry = stored.get(key) or {}
+        rows.append({"suite": name, "key": key, "baseline": bool(entry.get("configs")),
+                     "device": (entry.get("settings") or {}).get("device", ""),
+                     "capturedAt": entry.get("capturedAt", ""),
+                     "generatorHash": entry.get("generatorHash", "")})
+    return {"generator": GENERATOR_DEFAULT, "generatorHash": generator_hash(GENERATOR_DEFAULT),
+            "storedKeys": len(stored), "suites": rows,
+            "staleKeys": sorted(key for key in stored if key not in current)}
+
+
+def checkTracked(generator=GENERATOR_DEFAULT):
+    """Regenerate the tracked kernel pair into scratch and diff it block by block.
+
+    The tracked .cl/.h are generator output.  A generator edit that is not followed
+    by a refresh leaves the C consumers on stale kernels, and every suite still
+    passes because the bench regenerates its own copy into the scratch pair.
+    """
+    tracked_cl = rel("machineLearning/ccnKernel2d.cl")
+    argv_list = _trackedBlockArgs(tracked_cl)
+    out_cl = os.path.join(WORK_DIR, "trackedCheck.cl")
+    out_hdr = os.path.join(WORK_DIR, "trackedCheck.h")
+    os.makedirs(WORK_DIR, exist_ok=True)
+    for index, argv in enumerate(argv_list):
+        cmd = [sys.executable, rel(generator)] + argv + [
+            "--out-cl", out_cl, "--out-hdr", out_hdr, "--print-json"]
+        if index == 0:
+            cmd.append("--fresh")
+        run(cmd, timeout=600)
+
+    report = {"generator": generator, "kernels": len(argv_list), "drift": []}
+    for tracked, regenerated in ((tracked_cl, out_cl),
+                                 (rel("machineLearning/kernelGen.h"), out_hdr)):
+        want = _generatedBlocks(tracked)
+        got = _generatedBlocks(regenerated)
+        for head in sorted(set(want) | set(got)):
+            if head not in got:
+                report["drift"].append("%s: missing from the generator output" % head)
+            elif head not in want:
+                report["drift"].append("%s: not in the tracked file" % head)
+            elif want[head] != got[head]:
+                report["drift"].append("%s: tracked block differs from the generator" % head)
+    report["ok"] = not report["drift"]
+    return report
+
+
+def _generatedBlocks(path):
+    """Banner-headed generated blocks of a .cl/.h, keyed by the banner's head line."""
+    with open(path) as fh:
+        text = fh.read()
+    blocks = {}
+    for chunk in re.split(r"(?m)^// -{10,}\n", text)[1:]:
+        head = chunk.split("\n", 1)[0]
+        if "generated by generateKernel.py" in head:
+            blocks[head] = chunk
+    return blocks
+
+
+def _trackedBlockArgs(cl_path):
+    """Generator argv for every generated block in a tracked .cl, in file order."""
+    argv_list = []
+    for head, chunk in _generatedBlocks(cl_path).items():
+        fields = dict(re.findall(r"(\w+)=(\d+)", chunk.split("\n\n", 1)[0]))
+        name = head.split()[1]
+        if name.startswith("cnn2dFilter"):
+            argv = ["conv", fields["width"], fields["height"], fields["channels"],
+                    fields["filterSize"], fields.get("filters", "1")]
+        elif name.startswith("cnn2dMaxPool"):
+            argv = ["pool", fields["width"], fields["height"], fields["channels"],
+                    fields["poolSize"]]
+        elif name.startswith("cnn2dDenseRows"):
+            argv = ["denserows", fields["rows"], fields["inputFloats"],
+                    fields["outputFloats"]]
+        elif name.startswith("cnn2dDense"):
+            argv = ["dense", fields["inputFloats"], fields["outputFloats"]]
+        elif name.startswith("cnn2dSoftmax"):
+            argv = ["softmax", fields["count"]]
+        elif name.startswith("cnn2dPixelShuffle"):
+            argv = ["pixelshuffle", fields["width"], fields["height"],
+                    fields["channels"], fields["upscale"]]
+        elif name.startswith("cnn2dBilinear"):
+            argv = ["bilinear", fields["width"], fields["height"],
+                    fields["channels"], fields["upscale"]]
+        else:
+            continue
+        argv_list.append(argv)
+    return argv_list
+
+
 def traceConfig(config, generator=GENERATOR_DEFAULT, reps=0):
     """Run ONE config with more reps and return the full row plus the device info."""
     doc = runBench(generator=generator, suite="trace", configs=[config],
@@ -1078,8 +1220,37 @@ def main(argv=None):
     parser.add_argument("--warmup", type=int, default=WARMUP_DEFAULT)
     parser.add_argument("--capture", action="store_true", help="capture the baseline")
     parser.add_argument("--list", action="store_true", help="list suites and exit")
+    parser.add_argument("--baseline-report", action="store_true",
+                        help="which suites have a usable baseline, and which stored keys are stale")
+    parser.add_argument("--check-tracked", action="store_true",
+                        help="regenerate the tracked .cl/.h into scratch and diff the generated blocks")
     parser.add_argument("--json", action="store_true", help="print the full JSON result")
     args = parser.parse_args(argv)
+
+    if args.check_tracked:
+        report = checkTracked()
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            for line in report["drift"]:
+                print("drift: %s" % line)
+            print("%d generated blocks, %s" % (report["kernels"],
+                                               "identical" if report["ok"] else "DRIFT"))
+        return 0 if report["ok"] else 1
+
+    if args.baseline_report:
+        report = baselineReport()
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            for row in report["suites"]:
+                print("%-8s key=%-8s baseline=%-5s device=%-26s generator=%s"
+                      % (row["suite"], row["key"], row["baseline"],
+                         row["device"] or "-", row["generatorHash"] or "-"))
+            print("generator %s, stored keys %d, stale %s"
+                  % (report["generatorHash"], report["storedKeys"],
+                     ", ".join(report["staleKeys"]) or "none"))
+        return 0
 
     if args.list:
         print(json.dumps(listConfigs(), indent=2))
