@@ -624,6 +624,9 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 #define MISSILE_TVC_TURN_TIME 0.3f
 #define MISSILE_TARGET_ACCEL_MAX 100.0f
 #define MISSILE_APN_RANGE 1500.0f
+#define MISSILE_APN_RANGE_FIN 1200.0f
+#define MISSILE_APN_LEAD 0.5f
+#define MISSILE_APN_LEAD_FIN 0.8f
 
 // PN accel command mapped to fin deflections via the plant's per-deflection authority.
 MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targetPosition, float3 targetVelocity, float deltaTime) {
@@ -639,7 +642,7 @@ MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targ
 	}
 	missile->prevTargetVel = targetVelocity;
 
-	float3 accelCmd = missileGuidanceAccel(missile->position, missile->velocity, targetPosition, targetVelocity, missile->targetAccel, missile->spec.pnGain);
+	float3 accelCmd = missileGuidanceAccel(missile->position, missile->velocity, targetPosition, targetVelocity, missile->targetAccel, missile->spec.pnGain, missile->spec.tvcMaxDeg < 1e-3f);
 
 	float3 fwd = Float3_Normalize(missile->velocity);
 	float3 rightRaw = Float3_Cross(fwd, (float3){0.0f, 1.0f, 0.0f, 0.0f});
@@ -695,7 +698,7 @@ MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targ
 }
 
 // Proportional-navigation guidance for the point-mass missile model.
-float3 missileGuidanceAccel(float3 position, float3 velocity, float3 targetPosition, float3 targetVelocity, float3 targetAccel, float pnGain) {
+float3 missileGuidanceAccel(float3 position, float3 velocity, float3 targetPosition, float3 targetVelocity, float3 targetAccel, float pnGain, int finOnly) {
 	float3 rel = Float3_Sub(targetPosition, position);
 	float range = Float3_Length(rel);
 	float speed = Float3_Length(velocity);
@@ -708,11 +711,13 @@ float3 missileGuidanceAccel(float3 position, float3 velocity, float3 targetPosit
 	float closing = fmaxf(-Float3_Dot(relVel, los), 0.25f * speed);
 	float3 losRate = Float3_Scale(Float3_Cross(rel, relVel), 1.0f / (range * range));
 	float3 cmd = Float3_Scale(Float3_Cross(losRate, Float3_Scale(velocity, 1.0f / speed)), pnGain * closing);
-	// Pure PN nulls the LOS rate only for a non-accelerating target, so half the
-	// target's turn is fed forward over the terminal window where it still predicts.
+	// Pure PN nulls the LOS rate only for a non-accelerating target, so the
+	// target's turn is led further where the fins alone cannot out-turn it.
 	float3 accelPerp = Float3_Sub(targetAccel, Float3_Scale(los, Float3_Dot(targetAccel, los)));
-	float apnWeight = fminf(1.0f, fmaxf(0.0f, (MISSILE_APN_RANGE - range) / MISSILE_APN_RANGE));
-	cmd = Float3_Add(cmd, Float3_Scale(accelPerp, 0.5f * pnGain * apnWeight));
+	float apnRange = finOnly ? MISSILE_APN_RANGE_FIN : MISSILE_APN_RANGE;
+	float apnLead = finOnly ? MISSILE_APN_LEAD_FIN : MISSILE_APN_LEAD;
+	float apnWeight = fminf(1.0f, fmaxf(0.0f, (apnRange - range) / apnRange));
+	cmd = Float3_Add(cmd, Float3_Scale(accelPerp, apnLead * pnGain * apnWeight));
 	return Float3_Sub(cmd, Float3_Scale(velocity, Float3_Dot(cmd, velocity) / (speed * speed)));
 }
 
