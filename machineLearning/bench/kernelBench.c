@@ -42,6 +42,7 @@ typedef struct {
 	int reps;
 	float absTol;
 	float relTol;
+	float scalar;
 	char dataDir[ML_MAX_PATH];
 } MlConfig;
 
@@ -281,15 +282,17 @@ static int mlReadManifest(const char *path) {
 		}
 		MlConfig *c = &configs[configCount];
 		char dataDir[ML_MAX_PATH] = {0};
+		float scalar = 0.0f;
 		int fields = sscanf(line,
-							"%255s\t%15s\t%511s\t%d\t%d\t%lf\t%lf\t%d\t%d\t%d\t%f\t%f\t%255s",
+							"%255s\t%15s\t%511s\t%d\t%d\t%lf\t%lf\t%d\t%d\t%d\t%f\t%f\t%255s\t%f",
 							c->id, c->kind, c->shape, &c->inFloats, &c->outFloats, &c->flops,
 							&c->bytes, &c->activation, &c->accumulate, &c->reps, &c->absTol,
-							&c->relTol, dataDir);
+							&c->relTol, dataDir, &scalar);
 		if (fields < 12) {
 			MlLogError("bad manifest row (%d fields): %s", fields, line);
 			continue;
 		}
+		c->scalar = fields >= 14 ? scalar : 0.0f;
 		snprintf(c->dataDir, sizeof(c->dataDir), "%s", fields >= 13 ? dataDir : "");
 		configCount++;
 	}
@@ -358,6 +361,7 @@ static void mlRunConfig(CL_Context *ctx, const char *clPath, const MlConfig *cfg
 	}
 	// The shim loads weights/bias relative to the entry's data dir.
 	kMlEntries[index].dataDir = cfg->dataDir;
+	kMlEntries[index].scalar = cfg->scalar;
 
 	double t0 = nowMs();
 	if (kMlInit[index](ctx, clPath, entry) != 0) {

@@ -89,7 +89,9 @@ ACTIVATIONS = {"relu": 0, "sigmoid": 1, "tanh": 2, "none": 3, "silu": 4, "gelu":
 ACTIVATION_NAMES = ("relu", "sigmoid", "tanh", "none", "silu", "gelu")
 
 # Init() arity per kind: 2 = weights + bias, 1 = weights only, 0 = weightless.
-WEIGHT_ARITY = {"conv": 2, "dense": 2, "denseRows": 2, "embedding": 1}
+WEIGHT_ARITY = {"conv": 2, "dense": 2, "denseRows": 2, "embedding": 1, "layernorm": 2}
+# Kinds whose Forward takes the manifest scalar as its last argument.
+SCALAR_ARG = {"layernorm"}
 
 
 def conv(width, height, channels, filterSize, filters=1, act="relu", acc=0, seed=None,
@@ -159,6 +161,18 @@ def embedding(vocab, dim, count, seed=None, absTol=None, relTol=None):
             "absTol": absTol, "relTol": relTol}
 
 
+def layernorm(rows, dim, eps=1e-5, seed=None, absTol=None, relTol=None):
+    """F.layer_norm over the last axis: [rows, dim], gamma/beta per dimension.
+
+    `eps` is a runtime scalar (the C bench passes it as the kernel's float arg),
+    so it travels in the manifest rather than in the generated source.
+    """
+    return {"kind": "layernorm",
+            "params": {"rows": rows, "dim": dim, "eps": eps},
+            "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
+            "absTol": absTol, "relTol": relTol}
+
+
 def shuffle(width, height, channels, upscale=2, seed=None, absTol=None, relTol=None):
     """torch.nn.PixelShuffle(upscale): (H,W,C*r^2) -> (H*r,W*r,C), channels-last."""
     return {"kind": "shuffle",
@@ -207,6 +221,8 @@ def config_id(spec):
     elif kind == "embedding":
         parts = ["v%d" % params["vocab"], "d%d" % params["dim"],
                  "n%d" % params["count"]]
+    elif kind == "layernorm":
+        parts = ["m%d" % params["rows"], "d%d" % params["dim"]]
     elif kind in ("shuffle", "bilinear"):
         parts = ["w%d" % params["width"], "h%d" % params["height"],
                  "c%d" % params["channels"], "r%d" % params["upscale"]]
@@ -249,6 +265,8 @@ def _layer_tag(layer):
         return "sr%dx%d" % (params["rows"], params["count"])
     if kind == "embedding":
         return "e%dx%dx%d" % (params["vocab"], params["dim"], params["count"])
+    if kind == "layernorm":
+        return "ln%dx%d" % (params["rows"], params["dim"])
     return "s%d" % params["count"]
 
 
@@ -274,6 +292,8 @@ def layer_output_floats(spec):
         return params["rows"] * params["count"]
     if kind == "embedding":
         return params["count"] * params["dim"]
+    if kind == "layernorm":
+        return params["rows"] * params["dim"]
     if kind in ("shuffle", "bilinear"):
         return ((params["width"] * params["upscale"]) * (params["height"] * params["upscale"]) *
                 params["channels"])
@@ -293,6 +313,8 @@ def layer_input_floats(spec):
         return params["rows"] * params["count"]
     if kind == "embedding":
         return params["count"]
+    if kind == "layernorm":
+        return params["rows"] * params["dim"]
     if kind == "shuffle":
         r = params["upscale"]
         return params["width"] * params["height"] * params["channels"] * r * r
@@ -367,6 +389,10 @@ def config_work(spec):
         v, d, n = params["vocab"], params["dim"], params["count"]
         flops = float(0)  # pure gather: one load and one store per output float
         bytes_ = 4.0 * (n + v * d + n * d)
+    elif kind == "layernorm":
+        rows, d = params["rows"], params["dim"]
+        flops = 6.0 * rows * d  # sum, squared deviation, normalize+affine
+        bytes_ = 4.0 * (rows * d + 2 * d + rows * d)
     elif kind == "shuffle":
         w, h, c, r = (params["width"], params["height"], params["channels"],
                       params["upscale"])
@@ -432,6 +458,10 @@ SUITES = {
         embedding(1000, 64, 32),
         embedding(50, 7, 9),
         embedding(3, 4, 1),
+        layernorm(8, 768),
+        layernorm(32, 128),
+        layernorm(4, 7),
+        layernorm(1, 4096),
         softmax(10),
         softmax(100),
         softmaxRows(8, 10),
@@ -656,6 +686,10 @@ def _helper_names(spec):
         return ("KGenEmbedding_v%d_d%d_n%d" % (params["vocab"], params["dim"],
                                               params["count"]),
                 "KGENEMBED_%s_TABLE_FLOATS" % tag, None)
+    if kind == "layernorm":
+        tag = "M%d_D%d" % (params["rows"], params["dim"])
+        return ("KGenLayerNorm_m%d_d%d" % (params["rows"], params["dim"]),
+                "KGENLN_%s_GAMMA_FLOATS" % tag, "KGENLN_%s_BETA_FLOATS" % tag)
     if kind == "shuffle":
         return ("KGenPixelShuffle_w%d_h%d_c%d_r%d" % (params["width"], params["height"],
                                                        params["channels"], params["upscale"]),
@@ -690,6 +724,8 @@ def _generator_args(spec):
     elif kind == "embedding":
         args = ["embedding", str(params["vocab"]), str(params["dim"]),
                 str(params["count"])]
+    elif kind == "layernorm":
+        args = ["layernorm", str(params["rows"]), str(params["dim"])]
     elif kind == "shuffle":
         args = ["pixelshuffle", str(params["width"]), str(params["height"]),
                 str(params["channels"]), str(params["upscale"])]
@@ -741,6 +777,7 @@ def write_shim(configs):
                       "avgpool": "KGenAvgPoolLayer",
                       "dense": "KGenDenseLayer", "denseRows": "KGenDenseRowsLayer",
                       "embedding": "KGenEmbeddingLayer",
+                      "layernorm": "KGenLayerNormLayer",
                       "softmax": "KGenSoftmaxLayer",
                       "softmaxRows": "KGenSoftmaxRowsLayer",
                       "shuffle": "KGenPixelShuffleLayer",
@@ -800,6 +837,9 @@ def write_shim(configs):
                 accumulate = 1 if (last and spec.get("accumulate")) else 0
                 lines.append("    %s_Forward(ctx, &%s, %s, %s, %d);"
                              % (prefix, var, src, dst, accumulate))
+            elif layer["kind"] in SCALAR_ARG:
+                lines.append("    %s_Forward(ctx, &%s, %s, %s, e->scalar);"
+                             % (prefix, var, src, dst))
             else:
                 lines.append("    %s_Forward(ctx, &%s, %s, %s);" % (prefix, var, src, dst))
         lines.append("    return 0;")
@@ -850,16 +890,17 @@ def write_manifest(configs, data_root):
     path = os.path.join(WORK_DIR, "manifest.tsv")
     with open(path, "w") as fh:
         fh.write("# id\tkind\tshape\tinFloats\toutFloats\tflops\tbytes\tactivation\t"
-                 "accumulate\treps\tabsTol\trelTol\tdataDir\n")
+                 "accumulate\treps\tabsTol\trelTol\tdataDir\tscalar\n")
         for spec in configs:
             in_floats, out_floats = config_floats(spec)
             flops, bytes_ = config_work(spec)
             data_dir = os.path.join(data_root, spec["id"].replace(":", "_"))
-            fh.write("%s\t%s\t%s\t%d\t%d\t%.6f\t%.6f\t%d\t%d\t0\t%g\t%g\t%s\n"
+            scalar = (spec.get("params") or {}).get("eps", 0.0)
+            fh.write("%s\t%s\t%s\t%d\t%d\t%.6f\t%.6f\t%d\t%d\t0\t%g\t%g\t%s\t%.9g\n"
                      % (spec["id"], spec["kind"], _shape_text(spec), in_floats, out_floats,
                         flops, bytes_, spec.get("activation", 0),
                         1 if spec.get("accumulate") else 0, spec["absTol"], spec["relTol"],
-                        data_dir))
+                        data_dir, scalar))
     return path
 
 
@@ -1032,7 +1073,7 @@ def save_baseline(suite_key, generator, doc):
 def _family(kind):
     return kind if kind in ("conv", "pool", "avgpool", "dense", "denseRows", "softmax",
                             "softmaxRows", "shuffle", "bilinear", "embedding",
-                            "chain") else "other"
+                            "layernorm", "chain") else "other"
 
 
 # ---------------------------------------------------------------------------
@@ -1333,6 +1374,8 @@ def _trackedBlockArgs(cl_path):
                     fields["channels"], fields["upscale"]]
         elif name.startswith("cnn2dEmbedding"):
             argv = ["embedding", fields["vocab"], fields["dim"], fields["count"]]
+        elif name.startswith("cnn2dLayerNorm"):
+            argv = ["layernorm", fields["rows"], fields["dim"]]
         else:
             # Silently skipping a block would let refresh drop it from the tracked pair.
             raise RuntimeError("no generator arguments for tracked kernel %s" % name)

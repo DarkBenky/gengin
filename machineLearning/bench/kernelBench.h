@@ -23,6 +23,7 @@ typedef struct {
 	float absTol;
 	float relTol;
 	const char *dataDir; // holds in.bin / w.bin / b.bin / prev.bin / ref.bin (files optional)
+	float scalar;        // one float runtime parameter (layernorm eps); 0 when unused
 } MlEntry;
 
 typedef int (*MlInitFn)(CL_Context *ctx, const char *clPath, const MlEntry *e);

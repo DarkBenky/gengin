@@ -97,6 +97,13 @@ def embedding_forward(indices, table, params):
     return F.embedding(indices.view(params["count"]).long(), table).reshape(-1)
 
 
+def layer_norm_forward(x, gamma, beta, params):
+    """F.layer_norm over the last axis: [rows, dim] with per-dimension affine."""
+    rows, dim = params["rows"], params["dim"]
+    return F.layer_norm(x.view(rows, dim), (dim,), gamma, beta,
+                        float(params.get("eps", 1e-5)))
+
+
 def softmax_forward(x):
     return torch.softmax(x, dim=0)
 
@@ -126,6 +133,8 @@ def run_layer(layer, x, weights, bias):
         return dense_rows_forward(x, weights, bias, params, act).reshape(-1)
     if kind == "embedding":
         return embedding_forward(x, weights, params)
+    if kind == "layernorm":
+        return layer_norm_forward(x, weights, bias, params).reshape(-1)
     if kind == "softmax":
         return softmax_forward(x)
     if kind == "softmaxRows":
@@ -161,6 +170,8 @@ def make_input(kind, params, gen):
         count = params["count"]
     elif kind == "softmaxRows":
         count = params["rows"] * params["count"]
+    elif kind == "layernorm":
+        count = params["rows"] * params["dim"]
     elif kind == "shuffle":
         count = (params["width"] * params["height"] * params["channels"] *
                  params["upscale"] ** 2)
@@ -183,6 +194,10 @@ def make_weights(kind, params, gen):
         return (torch.randn(params["vocab"], params["dim"], generator=gen,
                             dtype=torch.float32) * 0.1,
                 None)
+    if kind == "layernorm":
+        # torch's defaults are ones/zeros; perturb both so the affine path matters.
+        return (1.0 + torch.randn(params["dim"], generator=gen, dtype=torch.float32) * 0.1,
+                torch.randn(params["dim"], generator=gen, dtype=torch.float32) * 0.1)
     return None, None
 
 
