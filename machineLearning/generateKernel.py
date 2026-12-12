@@ -2505,9 +2505,10 @@ def globalAvgCPrefix(width, height, channels):
 
 
 def globalAvgPlan(width, height, channels):
-    """(groups, vectorized, lanes): channel groups on global_id(0), lanes over pixels."""
+    """(groups, vectorized, lanes): one group per channel quad (per channel when scalar),
+    each reduced by `lanes` work items over the pixels."""
     vectorized = (channels % 4) == 0
-    groups = channels // 4 if vectorized else 1
+    groups = channels // 4 if vectorized else channels
     lanes = nextPow2(min(width * height, SOFTMAX_MAX_LANES))
     return groups, vectorized, lanes
 
@@ -2544,10 +2545,9 @@ def generateKernelGlobalAvg(width, height, channels):
         out.append(f"        a += *(__global const float4*)(input + p * {channels} + cq * 4);")
         out.append("    float sum = (a.x + a.y) + (a.z + a.w);")
     else:
-        out.append(f"    const int c = get_global_id(0) / {lanes};")
         out.append("    float sum = 0.0f;")
         out.append(f"    for (int p = lid; p < {pixels}; p += {lanes})")
-        out.append(f"        sum += input[p * {channels} + c];")
+        out.append(f"        sum += input[p * {channels} + cq];")
     out.append("    part[lid] = sum;")
     out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
     if lanes > 1:
@@ -2562,7 +2562,7 @@ def generateKernelGlobalAvg(width, height, channels):
     if vec:
         out.append(f"    *(__global float4*)(output + cq * 4) = (float4)(mean);")
     else:
-        out.append("    output[c] = mean;")
+        out.append("    output[cq] = mean;")
     out.append("}")
     return "\n".join(out) + "\n"
 
