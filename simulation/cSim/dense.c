@@ -344,6 +344,14 @@ void FreeOptimizer(Optimizer *opt) {
 	memset(opt, 0, sizeof(*opt));
 }
 
+static inline void adamUpdate(float *value, const float *grad, float *m, float *v, const Optimizer *opt, float bc1, float bc2) {
+	*m = opt->beta1 * *m + (1.0f - opt->beta1) * *grad;
+	*v = opt->beta2 * *v + (1.0f - opt->beta2) * *grad * *grad;
+	float mHat = *m / bc1;
+	float vHat = *v / bc2;
+	*value -= opt->lr * mHat / (sqrtf(vHat) + opt->epsilon);
+}
+
 // Adam optimizer update. Call after Backward, then ZeroGradients before next step.
 void UpdateWeights(Model *model, Optimizer *opt) {
 	opt->step++;
@@ -354,20 +362,9 @@ void UpdateWeights(Model *model, Optimizer *opt) {
 		DenseLayer *layer = &model->layers[i];
 		uint32 wSize = layer->inputSize * layer->outputSize;
 
-		for (uint32 j = 0; j < wSize; j++) {
-			opt->mWeights[i][j] = opt->beta1 * opt->mWeights[i][j] + (1.0f - opt->beta1) * layer->gradWeights[j];
-			opt->vWeights[i][j] = opt->beta2 * opt->vWeights[i][j] + (1.0f - opt->beta2) * layer->gradWeights[j] * layer->gradWeights[j];
-			float mHat = opt->mWeights[i][j] / bc1;
-			float vHat = opt->vWeights[i][j] / bc2;
-			layer->weights[j] -= opt->lr * mHat / (sqrtf(vHat) + opt->epsilon);
-		}
-
-		for (uint32 j = 0; j < layer->outputSize; j++) {
-			opt->mBiases[i][j] = opt->beta1 * opt->mBiases[i][j] + (1.0f - opt->beta1) * layer->gradBiases[j];
-			opt->vBiases[i][j] = opt->beta2 * opt->vBiases[i][j] + (1.0f - opt->beta2) * layer->gradBiases[j] * layer->gradBiases[j];
-			float mHat = opt->mBiases[i][j] / bc1;
-			float vHat = opt->vBiases[i][j] / bc2;
-			layer->biases[j] -= opt->lr * mHat / (sqrtf(vHat) + opt->epsilon);
-		}
+		for (uint32 j = 0; j < wSize; j++)
+			adamUpdate(&layer->weights[j], &layer->gradWeights[j], &opt->mWeights[i][j], &opt->vWeights[i][j], opt, bc1, bc2);
+		for (uint32 j = 0; j < layer->outputSize; j++)
+			adamUpdate(&layer->biases[j], &layer->gradBiases[j], &opt->mBiases[i][j], &opt->vBiases[i][j], opt, bc1, bc2);
 	}
 }
