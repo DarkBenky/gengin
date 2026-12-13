@@ -3,8 +3,6 @@ import chess
 import os
 import random
 
-GAMES_PER_ROUND = 256
-
 def prepareBoard(board, moves=3):
     board = chess.Board()
     for i in range(moves):
@@ -83,8 +81,13 @@ def playGame(modelA, modelB, initialMoves=3, depth=2, maxPlies=200, verbose=True
     return {
         "isDrawn" : winner == "draw",
         "winnerModel" : winner,
-        "moves" : board.fullmove_number
+        "moves" : board.fullmove_number,
+        "materialDiff" : materialDiff(board),
     }
+
+def materialDiff(board):
+    return sum(len(board.pieces(p, chess.WHITE)) * v for p, v in PIECE_VALUES.items()) \
+         - sum(len(board.pieces(p, chess.BLACK)) * v for p, v in PIECE_VALUES.items())
 
 def scoreMatch(modelA, modelB, games, depth=1, maxPlies=120, generation=0):
     score = 0.0
@@ -101,7 +104,8 @@ def scoreMatch(modelA, modelB, games, depth=1, maxPlies=120, generation=0):
         r = game["winnerModel"]
         if r == "draw":
             result = "draw"
-            score += 0.5
+            diff = game["materialDiff"] if aIsWhite else -game["materialDiff"]
+            score += 0.5 + max(-0.45, min(0.45, diff * 0.05))
         elif (r == "A") == aIsWhite:
             result = "win"
             score += 1.0
@@ -116,7 +120,7 @@ def scoreMatch(modelA, modelB, games, depth=1, maxPlies=120, generation=0):
 MODEL_A = "model-1.pt"
 MODEL_B = "model-2.pt"
 BASE_MODEL = "model.pt"
-GAMES_PER_ROUND = 4
+GAMES_PER_ROUND = 32
 DEPTH = 1
 MAX_PLIES = 120
 MUTATION = 0.002
