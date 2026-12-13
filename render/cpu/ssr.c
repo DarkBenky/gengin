@@ -20,6 +20,25 @@ static inline float3 bilinearHdrFetch(const float3 *image, int width, int height
 	return (float3){top.x + (bot.x - top.x) * fy, top.y + (bot.y - top.y) * fy, top.z + (bot.z - top.z) * fy};
 }
 
+// Fresnel scaled by surface reflectivity
+static inline float reflectionStrength(float3 normal, float3 toEye, float reflectivity) {
+	float NdotV = fmaxf(0.0f, normal.x * toEye.x + normal.y * toEye.y + normal.z * toEye.z);
+	float inv = 1.0f - NdotV;
+	float inv2 = inv * inv;
+	float strength = reflectivity * (0.04f + 0.96f * (inv2 * inv2 * inv) + 0.5f * reflectivity);
+	if (strength > 1.0f) strength = 1.0f;
+	return strength;
+}
+
+static inline float3 blendReflection(float3 base, float3 reflected, float strength) {
+	float st = fminf(strength, 1.0f);
+	float sit = 1.0f - st;
+	return (float3){
+		base.x * sit + reflected.x * st,
+		base.y * sit + reflected.y * st,
+		base.z * sit + reflected.z * st};
+}
+
 static void SSRProcessRow(Camera *camera, int row) {
 	int W = camera->screenWidth;
 	int H = camera->screenHeight;
@@ -42,13 +61,8 @@ static void SSRProcessRow(Camera *camera, int row) {
 		float reflectivity = reflDir.w; // (1-roughness) stored by the renderer
 		if (reflectivity < 0.05f) continue;
 
-		// Fresnel scaled by surface reflectivity
 		float3 toEye = Float3_Normalize(Float3_Sub(camPos, worldPos));
-		float NdotV = fmaxf(0.0f, n.x * toEye.x + n.y * toEye.y + n.z * toEye.z);
-		float inv = 1.0f - NdotV;
-		float inv2 = inv * inv;
-		float reflectStrength = reflectivity * (0.04f + 0.96f * (inv2 * inv2 * inv) + 0.5f * reflectivity);
-		if (reflectStrength > 1.0f) reflectStrength = 1.0f;
+		float reflectStrength = reflectionStrength(n, toEye, reflectivity);
 
 		// Start march slightly above surface to avoid self-intersection
 		float cx = worldPos.x + n.x * SSR_DEPTH_BIAS;
@@ -90,14 +104,8 @@ static void SSRProcessRow(Camera *camera, int row) {
 
 				if (sr.x + sr.y + sr.z <= (3.0f / 255.0f)) break; // black hit — no useful data
 
-				float st = fminf(reflectStrength, 1.0f);
-				float sit = 1.0f - st;
-
 				float3 base = camera->tempFramebufferHdr[idx];
-				camera->framebufferHdr[idx] = (float3){
-					base.x * sit + sr.x * st,
-					base.y * sit + sr.y * st,
-					base.z * sit + sr.z * st};
+				camera->framebufferHdr[idx] = blendReflection(base, sr, reflectStrength);
 				break;
 			}
 		}
