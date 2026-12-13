@@ -122,7 +122,7 @@ def scoreMatch(modelA, modelB, games, depth=1, maxPlies=120, generation=0):
 MODEL_A = "model-1.pt"
 MODEL_B = "model-2.pt"
 BASE_MODEL = "model.pt"
-GAMES_PER_ROUND = 32
+GAMES_PER_ROUND = 12
 DEPTH = 1
 MAX_PLIES = 120
 MUTATION = 0.002
