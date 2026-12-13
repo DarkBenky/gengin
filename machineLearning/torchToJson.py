@@ -108,8 +108,8 @@ def writeJson(outPath, entries):
 
 
 def naturalKey(key):
-    head = key.split(".")[0]
-    return (0, int(head), key) if head.isdigit() else (1, 0, key)
+    """orders conv.2 before conv.12 (a plain string sort puts conv.12 first)"""
+    return [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.split(r"[._]", key)]
 
 
 def bnEpsValues(state, bnEps, module):
