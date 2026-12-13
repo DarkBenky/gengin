@@ -305,7 +305,7 @@ def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
     if filterSize != 3 or channels % 4:
         return None
     quads = channels // 4
-    if quads < CONV_STAGE_QUADS_MIN:
+    if quads < CONV_STAGE_QUADS_NARROW:
         return None
     if width % CONV_TILE_COLUMNS or width < CONV_TILE_COLUMNS * CONV_TILE_BLOCK_X:
         return None
@@ -320,10 +320,14 @@ def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
             if perItem <= candidate or planeBlocks * -(-filters // perItem) >= CONV_TILE_BLOCKS_MIN:
                 break
             perItem = candidate
+    # A full 16-filter block on a narrow tile stages its whole weight set for
+    # one slice; the staged body's per-tap reads stay L1-resident and win.
+    if quads < CONV_STAGE_QUADS_MIN and perItem > CONV_MAX_PER_ITEM // 2:
+        return None
     sliceQuads = min(CONV_TILE_SLICE, quads)
     while sliceQuads and (tilePixels + perItem * filterSize * filterSize) * sliceQuads > CONV_TILE_LOCAL_MAX:
         sliceQuads //= 2
-    if not sliceQuads:
+    if not sliceQuads or quads % sliceQuads:
         return None
     groups = -(-filters // perItem)                    # ceil
     blocks = planeBlocks * groups
