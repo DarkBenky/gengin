@@ -3,6 +3,8 @@ import chess
 import os
 import random
 
+PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+
 def prepareBoard(board, moves=3):
     board = chess.Board()
     for i in range(moves):
