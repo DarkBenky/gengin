@@ -1,0 +1,7 @@
+# python 3.14 tested; stdlib only for track_games.py and eval_server.py
+# pip install -r requirements.txt
+numpy==2.4.3
+torch==2.13.0
+chess==2.0.0
+datasets==5.0.1
+wandb==0.28.2
