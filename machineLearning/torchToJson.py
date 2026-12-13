@@ -15,12 +15,19 @@ is inferred by finding the spots where halving the spatial size makes the conv s
 to the first dense's input size. The first dense's input columns are permuted from torch's
 channel-first (NCHW) flatten to the channel-last (NHWC) flatten the C pipeline produces.
 
+A BatchNorm that follows a conv folds into it, which is exact because the composition is
+affine: w *= gamma / sqrt(var + eps), b = b * scale + beta - mean * scale.  A state dict
+does not record eps, so a plain-state-dict checkpoint needs --bn-eps (a full-module
+checkpoint carries the real value).  Unfolding it would need an affine layer the C
+callers do not have.
+
 Usage:
   python3 torchToJson.py model.pt [out.json]     # default out: weights.json in the cwd
   python3 torchToJson.py model.pt --list         # print parameter names and exit
   python3 torchToJson.py model.pt --input 28x28  # input image size for conv shape inference
   python3 torchToJson.py model.pt --arch sr      # force the SR path (weights JSON + srnet.h glue)
   python3 torchToJson.py model.pt --skip-gen     # don't generate missing kernels
+  python3 torchToJson.py model.pt --bn-eps 1e-5  # fold BatchNorm of a plain state dict
 """
 
 import argparse
@@ -38,9 +45,10 @@ KERNEL_FILE = ROOT / "ccnKernel2d.cl"
 
 
 def loadStateDict(path):
+    """returns (state dict, the module it was saved from or None)"""
     if path.endswith(".safetensors"):
         from safetensors.torch import load_file
-        return load_file(path)
+        return load_file(path), None
 
     import torch
     try:
@@ -54,13 +62,13 @@ def loadStateDict(path):
             raise SystemExit(f"torchToJson: cannot unpickle the module ({err}); run from a directory where its "
                              "class is importable, or export a plain state_dict")
     if hasattr(obj, "state_dict"):
-        return dict(obj.state_dict())
+        return dict(obj.state_dict()), obj
     if isinstance(obj, dict):
         for key in ("state_dict", "model", "model_state_dict"):
             inner = obj.get(key)
             if isinstance(inner, dict) and inner:
-                return inner
-        return obj
+                return inner, None
+        return obj, None
     raise SystemExit(f"torchToJson: no state dict found in {path}")
 
 
@@ -104,8 +112,32 @@ def naturalKey(key):
     return (0, int(head), key) if head.isdigit() else (1, 0, key)
 
 
-def detectLayers(state):
-    """classify every "*.weight" tensor as conv (4D) or dense (2D), in model order"""
+def bnEpsValues(state, bnEps, module):
+    """eps per BatchNorm prefix: --bn-eps wins, then the module the checkpoint carries"""
+    prefixes = sorted((k[: -len(".running_mean")] for k in state
+                       if k.endswith(".running_mean")), key=naturalKey)
+    for prefix in prefixes:
+        if prefix + ".weight" not in state:
+            raise SystemExit(f"torchToJson: {prefix}: running stats without a weight "
+                             "(affine=False) cannot be folded")
+    if not prefixes:
+        return {}
+    if bnEps is not None:
+        return {prefix: bnEps for prefix in prefixes}
+    if module is not None:
+        import torch.nn as nn
+        known = {name: m.eps for name, m in module.named_modules()
+                 if isinstance(m, nn.BatchNorm2d)}
+        if all(prefix in known for prefix in prefixes):
+            return known
+    raise SystemExit(
+        "torchToJson: %s is a BatchNorm and a state dict does not record its eps; "
+        "pass --bn-eps <value> (PyTorch's default is 1e-5)" % prefixes[0])
+
+
+def detectLayers(state, bnEps):
+    """classify every "*.weight" tensor as conv (4D) or dense (2D), in model order;
+    a 1D weight with running stats is a BatchNorm and folds into the conv before it"""
     keys = sorted((k for k in state if k.endswith(".weight")), key=naturalKey)
     if not keys:
         raise SystemExit("torchToJson: no '*.weight' tensors in the checkpoint")
@@ -114,6 +146,18 @@ def detectLayers(state):
         t = toFloatArray(state[key])
         prefix = key[: -len(".weight")]
         b = toFloatArray(state[prefix + ".bias"]) if prefix + ".bias" in state else None
+        if t.ndim == 1 and prefix + ".running_mean" in state:
+            # (x - mean) / sqrt(var + eps) * gamma + beta is affine, so it merges into
+            # the conv that feeds it: w *= scale, b = b * scale + shift
+            prev = layers[-1] if layers else None
+            if prev is None or prev["type"] != "conv" or prev["n"] != t.size:
+                raise SystemExit(f"torchToJson: {key}: BatchNorm must follow a conv with "
+                                 f"{t.size} filters")
+            scale = t / np.sqrt(toFloatArray(state[prefix + ".running_var"]) + bnEps[prefix])
+            shift = b - toFloatArray(state[prefix + ".running_mean"]) * scale
+            prev["w"] = prev["w"] * scale[:, None, None, None]
+            prev["b"] = shift if prev["b"] is None else prev["b"] * scale + shift
+            continue
         if t.ndim == 4:
             n, c, fh, fw = t.shape
             if fh != fw or fh % 2 != 1:
@@ -156,9 +200,9 @@ def generatorArgs(kind, **kw):
     return ["softmax", kw["n"]]
 
 
-def analyze(state, inputWH):
+def analyze(state, inputWH, bnEps):
     """returns (json layers with names+shape metadata, kernel requests in compute order)"""
-    detected = detectLayers(state)
+    detected = detectLayers(state, bnEps)
     convs = [l for l in detected if l["type"] == "conv"]
     denses = [l for l in detected if l["type"] == "dense"]
     if not convs:
@@ -272,8 +316,8 @@ def ensureKernelsSR(sr, skip):
     ensureKernelsFor(wanted, skip)
 
 
-def convert(state, outPath, inputWH, skipGen):
-    ops = analyze(state, inputWH)
+def convert(state, outPath, inputWH, skipGen, bnEps):
+    ops = analyze(state, inputWH, bnEps)
     ensureKernels(ops, skipGen)
 
     entries = []
@@ -562,9 +606,12 @@ def main():
     ap.add_argument("--out-c", metavar="PATH", default="srnet.h",
                     help="C glue header written for SR checkpoints (default: srnet.h)")
     ap.add_argument("--skip-gen", action="store_true", help="don't auto-generate missing kernels")
+    ap.add_argument("--bn-eps", type=float, metavar="EPS", default=None,
+                    help="BatchNorm eps to fold with when the checkpoint is a plain state dict "
+                         "(PyTorch's default is 1e-5)")
     args = ap.parse_args()
 
-    state = loadStateDict(args.checkpoint)
+    state, module = loadStateDict(args.checkpoint)
     if args.list:
         for key in sorted(state, key=naturalKey):
             shape = tuple(state[key].shape) if hasattr(state[key], "shape") else "?"
@@ -573,7 +620,8 @@ def main():
     if args.arch == "sr" or (args.arch == "auto" and detectSR(state)):
         convertSR(state, args.checkpoint, args.out, args.input, args.skip_gen, args.out_c)
     else:
-        convert(state, args.out, args.input, args.skip_gen)
+        convert(state, args.out, args.input, args.skip_gen,
+                bnEpsValues(state, args.bn_eps, module))
 
 
 if __name__ == "__main__":
