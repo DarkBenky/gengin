@@ -1,4 +1,8 @@
 import os
+import socket
+import json
+import time
+import urllib.request
 import warnings
 os.environ["HF_HUB_VERBOSITY"] = "error"
 warnings.filterwarnings("ignore", message=".*unauthenticated.*")
@@ -77,6 +81,60 @@ def labelFromRow(cp, mate):
     if mate is not None:
         return 1.0 if mate > 0 else -1.0
     return float(np.tanh(cp / SCALE))
+
+def sendBoardToEvalServer(board: chess.Board, host='127.0.0.1', port=65432, modelName=None):
+    board_tensor = createBoardRepresentation(board)
+    
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.connect((host, port))
+        if modelName:
+            s.sendall(modelName.encode('utf-8').ljust(256, b'\x00'))
+        s.sendall(b'\x00')
+        s.sendall(board_tensor.tobytes())
+        
+        data = s.recv(4)
+        score = np.frombuffer(data, dtype=np.float32)[0]
+    
+    return score
+
+def mutateModelOnServer(modelName, amount=0.0001, host='127.0.0.1', port=65432):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.connect((host, port))
+        s.sendall(modelName.encode('utf-8').ljust(256, b'\x00'))
+        s.sendall(b'\x01')
+        s.sendall(np.array([amount], dtype=np.float32).tobytes())
+        
+        data = s.recv(4)
+        success = np.frombuffer(data, dtype=np.float32)[0]
+    
+    return bool(success)
+
+def copyModelOnServer(srcName, dstName, host='127.0.0.1', port=65432):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.connect((host, port))
+        s.sendall(srcName.encode('utf-8').ljust(256, b'\x00'))
+        s.sendall(b'\x02')
+        s.sendall(dstName.encode('utf-8').ljust(256, b'\x00'))
+        
+        data = s.recv(4)
+        success = np.frombuffer(data, dtype=np.float32)[0]
+    
+    return bool(success)
+
+def postToMonitor(path, payload, baseUrl=None):
+    baseUrl = baseUrl or os.environ.get('MONITOR_URL', '')
+    if not baseUrl:
+        return False
+    payload.setdefault('time', time.strftime('%H:%M:%S'))
+    try:
+        req = urllib.request.Request(baseUrl.rstrip('/') + path,
+                                     data=json.dumps(payload).encode(),
+                                     headers={'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req, timeout=2):
+            pass
+        return True
+    except Exception:
+        return False
 
 class ChessStream(IterableDataset):
     def __init__(self, files, shuffle, seed=None):
