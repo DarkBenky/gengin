@@ -302,15 +302,18 @@ def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
     fit in one block's __local, which caps the slice, and the tile's halo caps
     how few work groups are still worth having.
     """
-    if filterSize != 3 or channels % 4:
+    if filterSize < 3 or channels % 4:
         return None
     quads = channels // 4
-    if quads < CONV_STAGE_QUADS_MIN:
+    # A k=3 tile is narrow enough that only wide channels justify the barriers;
+    # a taller filter amortizes them over many more taps, so narrower tiles pay.
+    if quads < (CONV_STAGE_QUADS_MIN if filterSize == 3 else CONV_STAGE_QUADS_NARROW):
         return None
     if width % CONV_TILE_COLUMNS or width < CONV_TILE_COLUMNS * CONV_TILE_BLOCK_X:
         return None
     perItem = min(perItem, CONV_MAX_PER_ITEM)
-    tilePixels = (CONV_TILE_BLOCK_X * CONV_TILE_COLUMNS + 4) * (CONV_TILE_BLOCK_Y + 2)
+    pad = filterSize // 2
+    tilePixels = (CONV_TILE_BLOCK_X * CONV_TILE_COLUMNS + 2 * pad + 2) * (CONV_TILE_BLOCK_Y + 2 * pad)
     planeBlocks = (-(-width // (CONV_TILE_COLUMNS * CONV_TILE_BLOCK_X))
                    * -(-height // CONV_TILE_BLOCK_Y))
     # A thin filter block leaves too few groups to fill the device; a narrower
@@ -671,7 +674,7 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
     filterStride = filterSize * filterSize * channels
     quads = channels // 4
     name = kernelName(width, height, channels, filterSize, filters)
-    tileWidth = blockX * columns + 4
+    tileWidth = blockX * columns + 2 * pad + 2
     blockXCount = -(-width // (blockX * columns))
     threads = blockX * blockY
     slices = quads // sliceQuads
@@ -727,8 +730,8 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
     out.append(f"            const int p = i / {sliceQuads};")
     out.append(f"            const int col = p % {tileWidth};")
     out.append(f"            const int row = p / {tileWidth};")
-    out.append("            const int gx = x0 - 1 + col;")
-    out.append("            const int gy = y0 - 1 + row;")
+    out.append(f"            const int gx = x0 - {pad} + col;")
+    out.append(f"            const int gy = y0 - {pad} + row;")
     out.append(f"            inputLocal[q * {tilePixels} + p] = (gx >= 0 && gx < {width} && gy >= 0 && gy < {height})")
     out.append(f"                ? *(__global const float4*)(input + (gy * {width} + gx) * {channels}"
                f" + 4 * (s * {sliceQuads} + q))")
@@ -755,7 +758,7 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
             dx = i - pad
             tap = j * filterSize + i
             out.append(f"        // tap ({j}, {i})")
-            out.append(f"        {{ const int pTap = (ty + {1 + dy}) * {tileWidth} + tx * {columns} + {1 + dx};")
+            out.append(f"        {{ const int pTap = (ty + {pad + dy}) * {tileWidth} + tx * {columns} + {pad + dx};")
             out.append(f"        for (int q = 0; q < {sliceQuads}; q++)")
             out.append("        {")
             for p in range(columns):
