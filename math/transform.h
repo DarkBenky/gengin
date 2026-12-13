@@ -66,10 +66,4 @@ static inline float3 InverseTransformPointTRS(float3 world, float3 position, flo
 	return (float3){r.x / scale.x, r.y / scale.y, r.z / scale.z};
 }
 
-// Transform a world-space direction into local object space (no translation)
-static inline float3 InverseTransformDirTRS(float3 dir, float3 rotation, float3 scale) {
-	float3 r = InverseRotateXYZ(dir, rotation);
-	return (float3){r.x / scale.x, r.y / scale.y, r.z / scale.z};
-}
-
 #endif // MATH_TRANSFORM_H

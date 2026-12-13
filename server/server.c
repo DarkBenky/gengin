@@ -52,6 +52,54 @@ void serverInit(Server *s, uint16 port) {
 	}
 }
 
+static void serveClient(Server *s, int client_fd) {
+	// read request size header first
+	uint32 incoming_size = 0;
+	ssize_t nr = recv(client_fd, &incoming_size, sizeof(incoming_size), MSG_WAITALL);
+	if (nr != sizeof(incoming_size) || incoming_size == 0 || incoming_size > SERVER_MAX_REQUEST_SIZE) {
+		close(client_fd);
+		return;
+	}
+
+	free(s->currentRequest.data);
+	s->currentRequest.data = NULL;
+	s->currentRequest.size = 0;
+	// +1: the wire payload is not NUL-terminated and handlers print it with %s
+	char *requestBase = malloc(incoming_size + 1);
+	if (!requestBase) {
+		close(client_fd);
+		return;
+	}
+
+	nr = recv(client_fd, requestBase, incoming_size, MSG_WAITALL);
+	if (nr <= 0) {
+		s->currentRequest.data = requestBase;
+		close(client_fd);
+		return;
+	}
+
+	requestBase[nr] = '\0';
+
+	// first byte encodes request type, strip it from data the handler sees
+	s->currentRequest.type = (requestBase[0] == 1) ? POST : GET;
+	s->currentRequest.data = requestBase + 1;
+	s->currentRequest.size = (uint32)nr - 1;
+
+	if (s->handler) {
+		s->handler(&s->currentRequest, &s->currentResponse);
+	}
+
+	// restore pointer before freeing
+	s->currentRequest.data = requestBase;
+
+	if (s->currentResponse.data && s->currentResponse.size > 0) {
+		send(client_fd, &s->currentResponse.size, sizeof(s->currentResponse.size), MSG_NOSIGNAL);
+		send(client_fd, s->currentResponse.data, s->currentResponse.size, MSG_NOSIGNAL);
+	}
+
+	close(client_fd);
+}
+
 void serverRun(Server *s) {
 	if (s->server_fd < 0) return;
 
@@ -63,51 +111,7 @@ void serverRun(Server *s) {
 			break;
 		}
 
-		// read request size header first
-		uint32 incoming_size = 0;
-		ssize_t nr = recv(client_fd, &incoming_size, sizeof(incoming_size), MSG_WAITALL);
-		if (nr != sizeof(incoming_size) || incoming_size == 0 || incoming_size > SERVER_MAX_REQUEST_SIZE) {
-			close(client_fd);
-			continue;
-		}
-
-		free(s->currentRequest.data);
-		s->currentRequest.data = NULL;
-		s->currentRequest.size = 0;
-		// +1: the wire payload is not NUL-terminated and handlers print it with %s
-		char *requestBase = malloc(incoming_size + 1);
-		if (!requestBase) {
-			close(client_fd);
-			continue;
-		}
-
-		nr = recv(client_fd, requestBase, incoming_size, MSG_WAITALL);
-		if (nr <= 0) {
-			s->currentRequest.data = requestBase;
-			close(client_fd);
-			continue;
-		}
-
-		requestBase[nr] = '\0';
-
-		// first byte encodes request type, strip it from data the handler sees
-		s->currentRequest.type = (requestBase[0] == 1) ? POST : GET;
-		s->currentRequest.data = requestBase + 1;
-		s->currentRequest.size = (uint32)nr - 1;
-
-		if (s->handler) {
-			s->handler(&s->currentRequest, &s->currentResponse);
-		}
-
-		// restore pointer before freeing
-		s->currentRequest.data = requestBase;
-
-		if (s->currentResponse.data && s->currentResponse.size > 0) {
-			send(client_fd, &s->currentResponse.size, sizeof(s->currentResponse.size), MSG_NOSIGNAL);
-			send(client_fd, s->currentResponse.data, s->currentResponse.size, MSG_NOSIGNAL);
-		}
-
-		close(client_fd);
+		serveClient(s, client_fd);
 	}
 }
 

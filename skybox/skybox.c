@@ -115,6 +115,10 @@ static inline Color sampleFace(const uint32 *face, int w, int h, float u, float 
 	return face[y * w + x];
 }
 
+static inline Color sampleCubeFace(const uint32 *face, int w, int h, float s, float t) {
+	return sampleFace(face, w, h, 0.5f + 0.5f * s, 0.5f + 0.5f * t);
+}
+
 Color SampleSkybox(const Skybox *skybox, const float3 dir) {
 	if (!skybox) return 0xFF000000u;
 
@@ -125,46 +129,32 @@ Color SampleSkybox(const Skybox *skybox, const float3 dir) {
 	float ay = dir.y < 0 ? -dir.y : dir.y;
 	float az = dir.z < 0 ? -dir.z : dir.z;
 
-	float u, v;
-
 	if (ax >= ay && ax >= az) {
 		// ±X face
 		if (dir.x > 0) {
 			// right: u = -Z/X, v = -Y/X
-			u = 0.5f + 0.5f * (-dir.z / ax);
-			v = 0.5f + 0.5f * (-dir.y / ax);
-			return sampleFace(skybox->right, w, h, u, v);
+			return sampleCubeFace(skybox->right, w, h, -dir.z / ax, -dir.y / ax);
 		} else {
 			// left: u = +Z/X, v = -Y/X
-			u = 0.5f + 0.5f * (dir.z / ax);
-			v = 0.5f + 0.5f * (-dir.y / ax);
-			return sampleFace(skybox->left, w, h, u, v);
+			return sampleCubeFace(skybox->left, w, h, dir.z / ax, -dir.y / ax);
 		}
 	} else if (ay >= ax && ay >= az) {
 		// ±Y face
 		if (dir.y > 0) {
 			// top: u = +X/Y, v = +Z/Y
-			u = 0.5f + 0.5f * (dir.x / ay);
-			v = 0.5f + 0.5f * (dir.z / ay);
-			return sampleFace(skybox->top, w, h, u, v);
+			return sampleCubeFace(skybox->top, w, h, dir.x / ay, dir.z / ay);
 		} else {
 			// bottom: u = +X/Y, v = -Z/Y
-			u = 0.5f + 0.5f * (dir.x / ay);
-			v = 0.5f + 0.5f * (-dir.z / ay);
-			return sampleFace(skybox->bottom, w, h, u, v);
+			return sampleCubeFace(skybox->bottom, w, h, dir.x / ay, -dir.z / ay);
 		}
 	} else {
 		// ±Z face
 		if (dir.z > 0) {
 			// front: u = +X/Z, v = -Y/Z
-			u = 0.5f + 0.5f * (dir.x / az);
-			v = 0.5f + 0.5f * (-dir.y / az);
-			return sampleFace(skybox->front, w, h, u, v);
+			return sampleCubeFace(skybox->front, w, h, dir.x / az, -dir.y / az);
 		} else {
 			// back: u = -X/Z, v = -Y/Z
-			u = 0.5f + 0.5f * (-dir.x / az);
-			v = 0.5f + 0.5f * (-dir.y / az);
-			return sampleFace(skybox->back, w, h, u, v);
+			return sampleCubeFace(skybox->back, w, h, -dir.x / az, -dir.y / az);
 		}
 	}
 }
