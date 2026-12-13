@@ -15,7 +15,7 @@ modelCache = {}
 def loadModel(modelPath=MODEL_PATH):
     if modelPath not in modelCache:
         model = Model(layers=LAYERS, kernels=KERNELS)
-        model.load_state_dict(torch.load(modelPath))
+        model.load_state_dict(torch.load(modelPath, map_location="cpu"))
         model.eval()
         modelCache[modelPath] = model
     return modelCache[modelPath]
