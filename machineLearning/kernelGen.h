@@ -2463,7 +2463,7 @@ static inline void KGenDenseRows_m8_i1568_o128_Forward(CL_Context *ctx, KGenDens
 	CL_SetArgBuffer(&layer->pip, 3, output);
 	CL_SetArgInt(&layer->pip, 4, activation);
 	CL_SetArgInt(&layer->pip, 5, accumulate);
-	CL_Dispatch1D(ctx, &layer->pip, 1024, layer->local);
+	CL_Dispatch1D(ctx, &layer->pip, 65536, layer->local);
 }
 
 // Run: host input -> scratch buffers -> Forward -> host output
