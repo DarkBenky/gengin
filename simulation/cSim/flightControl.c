@@ -635,6 +635,11 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 #define MISSILE_APN_LEAD 0.5f
 #define MISSILE_APN_LEAD_FIN 0.8f
 
+static inline void accelToDeflection(float3 accel, float3 up, float3 right, float authority, float *pitch, float *yaw) {
+	*pitch = fminf(1.0f, fmaxf(-1.0f, Float3_Dot(accel, up) / authority));
+	*yaw = fminf(1.0f, fmaxf(-1.0f, Float3_Dot(accel, right) / authority));
+}
+
 // PN accel command mapped to fin deflections via the plant's per-deflection authority.
 MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targetPosition, float3 targetVelocity, float deltaTime) {
 	if (missile->targetTrackValid && deltaTime > 1e-6f) {
@@ -682,15 +687,13 @@ MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targ
 	float pitch = 0.0f;
 	float yaw = 0.0f;
 	if (authority > 1e-3f) {
-		pitch = fminf(1.0f, fmaxf(-1.0f, Float3_Dot(accelCmd, up) / authority));
-		yaw = fminf(1.0f, fmaxf(-1.0f, Float3_Dot(accelCmd, right) / authority));
+		accelToDeflection(accelCmd, up, right, authority, &pitch, &yaw);
 	}
 
 	float tvcPitch = 0.0f;
 	float tvcYaw = 0.0f;
 	if (tvcAuthority > 1e-3f) {
-		tvcPitch = fminf(1.0f, fmaxf(-1.0f, Float3_Dot(turnCmd, up) / tvcAuthority));
-		tvcYaw = fminf(1.0f, fmaxf(-1.0f, Float3_Dot(turnCmd, right) / tvcAuthority));
+		accelToDeflection(turnCmd, up, right, tvcAuthority, &tvcPitch, &tvcYaw);
 	}
 
 	MissileControllerOutput output = {

@@ -128,7 +128,6 @@ static void addRadarTarget(radarScreenUi *radarUi, float3 targetPosition, float3
 	Rotation rotation;
 	calculateTargetsAngle(radarPostion, radarForward, radarLeft, radarUp, targetPosition, &rotation);
 
-	float rollDeg = radianToAngle(rotation.roll);
 	float pitchDeg = radianToAngle(rotation.pitch);
 	float yawDeg = radianToAngle(rotation.yaw);
 
@@ -136,33 +135,25 @@ static void addRadarTarget(radarScreenUi *radarUi, float3 targetPosition, float3
 		return;
 	}
 
-	if (radarUi->currentBufferTargets1) {
-		if (radarUi->numTargets1 == radarUi->capacityTargets1) {
-			radarUi->capacityTargets1 *= 2;
-			radarUi->targets1 = (radarTarget *)realloc(radarUi->targets1, sizeof(radarTarget) * radarUi->capacityTargets1);
-		}
-	} else {
-		if (radarUi->numTargets2 == radarUi->capacityTargets2) {
-			radarUi->capacityTargets2 *= 2;
-			radarUi->targets2 = (radarTarget *)realloc(radarUi->targets2, sizeof(radarTarget) * radarUi->capacityTargets2);
-		}
+	const bool useBuffer1 = radarUi->currentBufferTargets1;
+	radarTarget **targets = useBuffer1 ? &radarUi->targets1 : &radarUi->targets2;
+	int *numTargets = useBuffer1 ? &radarUi->numTargets1 : &radarUi->numTargets2;
+	int *capacityTargets = useBuffer1 ? &radarUi->capacityTargets1 : &radarUi->capacityTargets2;
+
+	if (*numTargets == *capacityTargets) {
+		*capacityTargets *= 2;
+		*targets = (radarTarget *)realloc(*targets, sizeof(radarTarget) * *capacityTargets);
 	}
 
 	float screenDistance = distance / radarUi->radarScanDistanceMeters;
 	float screenDistanceZ = 1.0f - screenDistance;
 
 	float effectiveWidth = (float)radarUi->UIWidth * radarUi->topViewToTopViewRatio;
-	if (radarUi->currentBufferTargets1) {
-		radarUi->targets1[radarUi->numTargets1].screenX = radarUi->offSetX + (yawDeg / (float)radarUi->radarScanWidthDegrees + 0.5f) * effectiveWidth;
-		radarUi->targets1[radarUi->numTargets1].screenY = -(pitchDeg / (float)radarUi->radarScanHeightDegrees) * (float)radarUi->UIHeight;
-		radarUi->targets1[radarUi->numTargets1].distanceScreenZ = screenDistanceZ;
-		radarUi->numTargets1++;
-	} else {
-		radarUi->targets2[radarUi->numTargets2].screenX = radarUi->offSetX + (yawDeg / (float)radarUi->radarScanWidthDegrees + 0.5f) * effectiveWidth;
-		radarUi->targets2[radarUi->numTargets2].screenY = -(pitchDeg / (float)radarUi->radarScanHeightDegrees) * (float)radarUi->UIHeight;
-		radarUi->targets2[radarUi->numTargets2].distanceScreenZ = screenDistanceZ;
-		radarUi->numTargets2++;
-	}
+	radarTarget *target = *targets + *numTargets;
+	target->screenX = radarUi->offSetX + (yawDeg / (float)radarUi->radarScanWidthDegrees + 0.5f) * effectiveWidth;
+	target->screenY = -(pitchDeg / (float)radarUi->radarScanHeightDegrees) * (float)radarUi->UIHeight;
+	target->distanceScreenZ = screenDistanceZ;
+	(*numTargets)++;
 }
 
 static void clearRadarTargets(radarScreenUi *radarUi) {

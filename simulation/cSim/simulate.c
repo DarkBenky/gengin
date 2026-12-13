@@ -105,6 +105,23 @@ static void buildFrame(const Plane *plane, float3 *outRight, float3 *outUp) {
 	*outUp = Float3_Add(Float3_Scale(up0, cb), Float3_Scale(right0, sb));
 }
 
+static void carryBodyFrame(Plane *plane, float3 fwd, float3 right_banked, float3 up_banked,
+						   float pitchAng, float yawAng, float turnYaw) {
+	float3 carried = plane->bodyRight;
+	carried = Float3_Add(carried, Float3_Scale(Float3_Cross(right_banked, carried), pitchAng));
+	carried = Float3_Add(carried, Float3_Scale(Float3_Cross(up_banked, carried), yawAng + turnYaw));
+	carried = Float3_Add(carried, Float3_Scale(fwd, -Float3_Dot(carried, fwd)));
+	float cl = Float3_Length(carried);
+	if (cl < 0.05f) {
+		// frame lost (teleport / degenerate state): reseed from gravity
+		carried = seedBodyRight(fwd);
+	} else {
+		carried = Float3_Scale(carried, 1.0f / cl);
+	}
+	plane->bodyRight = carried;
+	plane->bodyUp = Float3_Cross(fwd, carried);
+}
+
 // Lift and drag magnitudes from real effective AoA (body AoA + surface deflection, in degrees).
 // Stall is evaluated on the total effective AoA instead of just the surface deflection.
 static void calcForceMagnitudes(const Surface *s, float q, float mach,
@@ -529,21 +546,7 @@ void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 	// from world up) is what makes loops, vertical and inverted flight work:
 	// the old derivation rotated the whole frame 180 deg in one step when
 	// |fwd.y| crossed 0.99.
-	{
-		float3 carried = plane->bodyRight;
-		carried = Float3_Add(carried, Float3_Scale(Float3_Cross(right_banked, carried), pitchAng));
-		carried = Float3_Add(carried, Float3_Scale(Float3_Cross(up_banked, carried), yawAng + turnYaw));
-		carried = Float3_Add(carried, Float3_Scale(fwd, -Float3_Dot(carried, fwd)));
-		float cl = Float3_Length(carried);
-		if (cl < 0.05f) {
-			// frame lost (teleport / degenerate state): reseed from gravity
-			carried = seedBodyRight(fwd);
-		} else {
-			carried = Float3_Scale(carried, 1.0f / cl);
-		}
-		plane->bodyRight = carried;
-		plane->bodyUp = Float3_Cross(fwd, carried);
-	}
+	carryBodyFrame(plane, fwd, right_banked, up_banked, pitchAng, yawAng, turnYaw);
 
 	plane->forward = fwd;
 	buildFrame(plane, &right_banked, &up_banked);
