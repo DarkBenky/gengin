@@ -11,8 +11,8 @@ from torch.utils.data import IterableDataset, DataLoader
 from datasets import load_dataset
 import wandb as wb
 
-LAYERS = 6
-KERNELS = 96
+LAYERS = 8
+KERNELS = 32
 
 SCALE = 400.0
 BATCH = 256
@@ -124,28 +124,37 @@ def batchMetrics(p, y):
     else:
         signAcc = 0.0
     tolAcc = ((p - y).abs() < 0.1).float().mean().item()
-    return signAcc, tolAcc
+    # cpErr: mean absolute error in centipawns, only non-mate positions with |cp| < 1000
+    inRange = y.abs() < float(np.tanh(1000 / SCALE))
+    if inRange.any():
+        dp = SCALE * torch.atanh(p[inRange].clamp(-0.999, 0.999))
+        dy = SCALE * torch.atanh(y[inRange].clamp(-0.999, 0.999))
+        cpErr = (dp - dy).abs().mean().item()
+    else:
+        cpErr = 0.0
+    return signAcc, tolAcc, cpErr
 
 def evalModel(model, device):
     model.eval()
     # fixed seed: same shuffled val positions every epoch
     loader = DataLoader(ChessStream(VAL_FILES, shuffle=True, seed=VAL_SEED),
                         batch_size=BATCH, num_workers=0)
-    lossSum, signSum, tolSum, n = 0.0, 0.0, 0.0, 0
+    lossSum, signSum, tolSum, cpSum, n = 0.0, 0.0, 0.0, 0.0, 0
     with torch.no_grad():
         for i, (x, y) in enumerate(loader):
             if i >= VAL_STEPS:
                 break
             x, y = x.to(device), y.to(device)
             p = model(x)
-            s, t = batchMetrics(p, y)
+            s, t, c = batchMetrics(p, y)
             lossSum += nn.functional.mse_loss(p, y).item()
             signSum += s
             tolSum += t
+            cpSum += c
             n += 1
     model.train()
     n = max(n, 1)
-    return lossSum / n, signSum / n, tolSum / n
+    return lossSum / n, signSum / n, tolSum / n, cpSum / n
 
 def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -184,7 +193,7 @@ def main():
 
     globalStep = 0
     for epoch in range(EPOCHS):
-        running, runSign, runTol = 0.0, 0.0, 0.0
+        running, runSign, runTol, runCp = 0.0, 0.0, 0.0, 0.0
         for step in range(STEPS_PER_EPOCH):
             x, y = next(it)
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
@@ -194,21 +203,25 @@ def main():
             loss.backward()
             opt.step()
 
-            s, t = batchMetrics(p, y)
+            s, t, c = batchMetrics(p, y)
             running += loss.item()
             runSign += s
             runTol += t
+            runCp += c
             globalStep += 1
             if step % 50 == 49:
                 wb.log({"train/loss": running / 50,
                         "train/signAcc": runSign / 50,
                         "train/tolAcc": runTol / 50,
+                        "train/cpErr": runCp / 50,
                         "epoch": epoch}, step=globalStep)
-                running, runSign, runTol = 0.0, 0.0, 0.0
+                running, runSign, runTol, runCp = 0.0, 0.0, 0.0, 0.0
 
-        valLoss, valSign, valTol = evalModel(model, device)
-        wb.log({"val/loss": valLoss, "val/signAcc": valSign, "val/tolAcc": valTol}, step=globalStep)
-        print(f"epoch {epoch + 1} val loss {valLoss:.4f} signAcc {valSign:.3f} tolAcc {valTol:.3f}")
+        valLoss, valSign, valTol, valCp = evalModel(model, device)
+        wb.log({"val/loss": valLoss, "val/signAcc": valSign, "val/tolAcc": valTol,
+                "val/cpErr": valCp}, step=globalStep)
+        print(f"epoch {epoch + 1} val loss {valLoss:.4f} signAcc {valSign:.3f} "
+              f"tolAcc {valTol:.3f} cpErr {valCp:.0f}")
 
         torch.save(model.state_dict(), "model.pt")
         wb.save("model.pt")
