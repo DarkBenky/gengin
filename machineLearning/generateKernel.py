@@ -901,6 +901,12 @@ def generateKernel(width, height, channels, filterSize, filters=1):
             filterBase = j * planeStride + i * channels
 
             out.append(f"{rowInd}// tap ({j}, {i})")
+            if not vec and blockX > 1:
+                # one weight block per tap feeds every column scope
+                for b in range(perItem):
+                    for k in range(channels):
+                        out.append(f"{rowInd}const float w{j}_{i}_{b}_{k} = filterWeights[{wIndex(b, filterBase + k)}];")
+                out.append("")
             for p in range(blockX):
                 # column p owns output x + p, so this tap lands on x + p + dx
                 col = p + dx
@@ -926,7 +932,9 @@ def generateKernel(width, height, channels, filterSize, filters=1):
                         inIndex = f"[{base}]" if k == 0 else f"[{base} + {k}]"
                         out.append(f"{inner}const float v{k} = input{inIndex};")
                         for b in range(perItem):
-                            out.append(f"{inner}{accName(p, b)} += v{k} * filterWeights[{wIndex(b, filterBase + k)}];")
+                            wTerm = (f"w{j}_{i}_{b}_{k}" if (not vec and blockX > 1)
+                                     else f"filterWeights[{wIndex(b, filterBase + k)}]")
+                            out.append(f"{inner}{accName(p, b)} += v{k} * {wTerm};")
                 if guard or blockX > 1:
                     out.append(f"{rowInd}}}")
                 out.append("")
