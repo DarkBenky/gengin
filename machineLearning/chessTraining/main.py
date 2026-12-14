@@ -236,7 +236,8 @@ class ModelMemory(nn.Module):
         # Feature memory
         xFlat = x.flatten(start_dim=1)
         mem2 = self.memory(xFlat)
-        x = xFlat + mem2
+        gate2 = 2.0 * torch.sigmoid(mem2)
+        x = xFlat * gate2 + mem2
 
         # Prediction
         x = F.relu(self.fc1(x))
