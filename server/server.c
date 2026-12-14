@@ -74,6 +74,9 @@ void serverRun(Server *s) {
 		free(s->currentRequest.data);
 		s->currentRequest.data = NULL;
 		s->currentRequest.size = 0;
+		free(s->currentResponse.data);
+		s->currentResponse.data = NULL;
+		s->currentResponse.size = 0;
 		// +1: the wire payload is not NUL-terminated and handlers print it with %s
 		char *requestBase = malloc(incoming_size + 1);
 		if (!requestBase) {
