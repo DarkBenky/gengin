@@ -128,7 +128,6 @@ static void addRadarTarget(radarScreenUi *radarUi, float3 targetPosition, float3
 	Rotation rotation;
 	calculateTargetsAngle(radarPostion, radarForward, radarLeft, radarUp, targetPosition, &rotation);
 
-	float rollDeg = radianToAngle(rotation.roll);
 	float pitchDeg = radianToAngle(rotation.pitch);
 	float yawDeg = radianToAngle(rotation.yaw);
 
