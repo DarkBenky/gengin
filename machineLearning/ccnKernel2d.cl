@@ -1778,1449 +1778,1566 @@ __kernel void cnn2dFilter_w128_h128_c3_f3_n256(
     if (y >= 1)
     {
         // tap (0, 0)
+        const float w0_0_0_0 = filterWeights[(n0 + 0) * 27 + 0];
+        const float w0_0_0_1 = filterWeights[(n0 + 0) * 27 + 1];
+        const float w0_0_0_2 = filterWeights[(n0 + 0) * 27 + 2];
+        const float w0_0_1_0 = filterWeights[(n0 + 1) * 27 + 0];
+        const float w0_0_1_1 = filterWeights[(n0 + 1) * 27 + 1];
+        const float w0_0_1_2 = filterWeights[(n0 + 1) * 27 + 2];
+        const float w0_0_2_0 = filterWeights[(n0 + 2) * 27 + 0];
+        const float w0_0_2_1 = filterWeights[(n0 + 2) * 27 + 1];
+        const float w0_0_2_2 = filterWeights[(n0 + 2) * 27 + 2];
+        const float w0_0_3_0 = filterWeights[(n0 + 3) * 27 + 0];
+        const float w0_0_3_1 = filterWeights[(n0 + 3) * 27 + 1];
+        const float w0_0_3_2 = filterWeights[(n0 + 3) * 27 + 2];
+
         if (x >= 1)
         {
             const int base_0_0_0 = (y - 1) * 384 + (x - 1) * 3;
             const float v0 = input[base_0_0_0];
-            a0_0 += v0 * filterWeights[(n0 + 0) * 27 + 0];
-            a0_1 += v0 * filterWeights[(n0 + 1) * 27 + 0];
-            a0_2 += v0 * filterWeights[(n0 + 2) * 27 + 0];
-            a0_3 += v0 * filterWeights[(n0 + 3) * 27 + 0];
+            a0_0 += v0 * w0_0_0_0;
+            a0_1 += v0 * w0_0_1_0;
+            a0_2 += v0 * w0_0_2_0;
+            a0_3 += v0 * w0_0_3_0;
             const float v1 = input[base_0_0_0 + 1];
-            a0_0 += v1 * filterWeights[(n0 + 0) * 27 + 1];
-            a0_1 += v1 * filterWeights[(n0 + 1) * 27 + 1];
-            a0_2 += v1 * filterWeights[(n0 + 2) * 27 + 1];
-            a0_3 += v1 * filterWeights[(n0 + 3) * 27 + 1];
+            a0_0 += v1 * w0_0_0_1;
+            a0_1 += v1 * w0_0_1_1;
+            a0_2 += v1 * w0_0_2_1;
+            a0_3 += v1 * w0_0_3_1;
             const float v2 = input[base_0_0_0 + 2];
-            a0_0 += v2 * filterWeights[(n0 + 0) * 27 + 2];
-            a0_1 += v2 * filterWeights[(n0 + 1) * 27 + 2];
-            a0_2 += v2 * filterWeights[(n0 + 2) * 27 + 2];
-            a0_3 += v2 * filterWeights[(n0 + 3) * 27 + 2];
+            a0_0 += v2 * w0_0_0_2;
+            a0_1 += v2 * w0_0_1_2;
+            a0_2 += v2 * w0_0_2_2;
+            a0_3 += v2 * w0_0_3_2;
         }
 
         {
             const int base_0_0_1 = (y - 1) * 384 + x * 3;
             const float v0 = input[base_0_0_1];
-            a1_0 += v0 * filterWeights[(n0 + 0) * 27 + 0];
-            a1_1 += v0 * filterWeights[(n0 + 1) * 27 + 0];
-            a1_2 += v0 * filterWeights[(n0 + 2) * 27 + 0];
-            a1_3 += v0 * filterWeights[(n0 + 3) * 27 + 0];
+            a1_0 += v0 * w0_0_0_0;
+            a1_1 += v0 * w0_0_1_0;
+            a1_2 += v0 * w0_0_2_0;
+            a1_3 += v0 * w0_0_3_0;
             const float v1 = input[base_0_0_1 + 1];
-            a1_0 += v1 * filterWeights[(n0 + 0) * 27 + 1];
-            a1_1 += v1 * filterWeights[(n0 + 1) * 27 + 1];
-            a1_2 += v1 * filterWeights[(n0 + 2) * 27 + 1];
-            a1_3 += v1 * filterWeights[(n0 + 3) * 27 + 1];
+            a1_0 += v1 * w0_0_0_1;
+            a1_1 += v1 * w0_0_1_1;
+            a1_2 += v1 * w0_0_2_1;
+            a1_3 += v1 * w0_0_3_1;
             const float v2 = input[base_0_0_1 + 2];
-            a1_0 += v2 * filterWeights[(n0 + 0) * 27 + 2];
-            a1_1 += v2 * filterWeights[(n0 + 1) * 27 + 2];
-            a1_2 += v2 * filterWeights[(n0 + 2) * 27 + 2];
-            a1_3 += v2 * filterWeights[(n0 + 3) * 27 + 2];
+            a1_0 += v2 * w0_0_0_2;
+            a1_1 += v2 * w0_0_1_2;
+            a1_2 += v2 * w0_0_2_2;
+            a1_3 += v2 * w0_0_3_2;
         }
 
         if (x < 127)
         {
             const int base_0_0_2 = (y - 1) * 384 + (x + 1) * 3;
             const float v0 = input[base_0_0_2];
-            a2_0 += v0 * filterWeights[(n0 + 0) * 27 + 0];
-            a2_1 += v0 * filterWeights[(n0 + 1) * 27 + 0];
-            a2_2 += v0 * filterWeights[(n0 + 2) * 27 + 0];
-            a2_3 += v0 * filterWeights[(n0 + 3) * 27 + 0];
+            a2_0 += v0 * w0_0_0_0;
+            a2_1 += v0 * w0_0_1_0;
+            a2_2 += v0 * w0_0_2_0;
+            a2_3 += v0 * w0_0_3_0;
             const float v1 = input[base_0_0_2 + 1];
-            a2_0 += v1 * filterWeights[(n0 + 0) * 27 + 1];
-            a2_1 += v1 * filterWeights[(n0 + 1) * 27 + 1];
-            a2_2 += v1 * filterWeights[(n0 + 2) * 27 + 1];
-            a2_3 += v1 * filterWeights[(n0 + 3) * 27 + 1];
+            a2_0 += v1 * w0_0_0_1;
+            a2_1 += v1 * w0_0_1_1;
+            a2_2 += v1 * w0_0_2_1;
+            a2_3 += v1 * w0_0_3_1;
             const float v2 = input[base_0_0_2 + 2];
-            a2_0 += v2 * filterWeights[(n0 + 0) * 27 + 2];
-            a2_1 += v2 * filterWeights[(n0 + 1) * 27 + 2];
-            a2_2 += v2 * filterWeights[(n0 + 2) * 27 + 2];
-            a2_3 += v2 * filterWeights[(n0 + 3) * 27 + 2];
+            a2_0 += v2 * w0_0_0_2;
+            a2_1 += v2 * w0_0_1_2;
+            a2_2 += v2 * w0_0_2_2;
+            a2_3 += v2 * w0_0_3_2;
         }
 
         if (x < 126)
         {
             const int base_0_0_3 = (y - 1) * 384 + (x + 2) * 3;
             const float v0 = input[base_0_0_3];
-            a3_0 += v0 * filterWeights[(n0 + 0) * 27 + 0];
-            a3_1 += v0 * filterWeights[(n0 + 1) * 27 + 0];
-            a3_2 += v0 * filterWeights[(n0 + 2) * 27 + 0];
-            a3_3 += v0 * filterWeights[(n0 + 3) * 27 + 0];
+            a3_0 += v0 * w0_0_0_0;
+            a3_1 += v0 * w0_0_1_0;
+            a3_2 += v0 * w0_0_2_0;
+            a3_3 += v0 * w0_0_3_0;
             const float v1 = input[base_0_0_3 + 1];
-            a3_0 += v1 * filterWeights[(n0 + 0) * 27 + 1];
-            a3_1 += v1 * filterWeights[(n0 + 1) * 27 + 1];
-            a3_2 += v1 * filterWeights[(n0 + 2) * 27 + 1];
-            a3_3 += v1 * filterWeights[(n0 + 3) * 27 + 1];
+            a3_0 += v1 * w0_0_0_1;
+            a3_1 += v1 * w0_0_1_1;
+            a3_2 += v1 * w0_0_2_1;
+            a3_3 += v1 * w0_0_3_1;
             const float v2 = input[base_0_0_3 + 2];
-            a3_0 += v2 * filterWeights[(n0 + 0) * 27 + 2];
-            a3_1 += v2 * filterWeights[(n0 + 1) * 27 + 2];
-            a3_2 += v2 * filterWeights[(n0 + 2) * 27 + 2];
-            a3_3 += v2 * filterWeights[(n0 + 3) * 27 + 2];
+            a3_0 += v2 * w0_0_0_2;
+            a3_1 += v2 * w0_0_1_2;
+            a3_2 += v2 * w0_0_2_2;
+            a3_3 += v2 * w0_0_3_2;
         }
 
         if (x < 125)
         {
             const int base_0_0_4 = (y - 1) * 384 + (x + 3) * 3;
             const float v0 = input[base_0_0_4];
-            a4_0 += v0 * filterWeights[(n0 + 0) * 27 + 0];
-            a4_1 += v0 * filterWeights[(n0 + 1) * 27 + 0];
-            a4_2 += v0 * filterWeights[(n0 + 2) * 27 + 0];
-            a4_3 += v0 * filterWeights[(n0 + 3) * 27 + 0];
+            a4_0 += v0 * w0_0_0_0;
+            a4_1 += v0 * w0_0_1_0;
+            a4_2 += v0 * w0_0_2_0;
+            a4_3 += v0 * w0_0_3_0;
             const float v1 = input[base_0_0_4 + 1];
-            a4_0 += v1 * filterWeights[(n0 + 0) * 27 + 1];
-            a4_1 += v1 * filterWeights[(n0 + 1) * 27 + 1];
-            a4_2 += v1 * filterWeights[(n0 + 2) * 27 + 1];
-            a4_3 += v1 * filterWeights[(n0 + 3) * 27 + 1];
+            a4_0 += v1 * w0_0_0_1;
+            a4_1 += v1 * w0_0_1_1;
+            a4_2 += v1 * w0_0_2_1;
+            a4_3 += v1 * w0_0_3_1;
             const float v2 = input[base_0_0_4 + 2];
-            a4_0 += v2 * filterWeights[(n0 + 0) * 27 + 2];
-            a4_1 += v2 * filterWeights[(n0 + 1) * 27 + 2];
-            a4_2 += v2 * filterWeights[(n0 + 2) * 27 + 2];
-            a4_3 += v2 * filterWeights[(n0 + 3) * 27 + 2];
+            a4_0 += v2 * w0_0_0_2;
+            a4_1 += v2 * w0_0_1_2;
+            a4_2 += v2 * w0_0_2_2;
+            a4_3 += v2 * w0_0_3_2;
         }
 
         if (x < 124)
         {
             const int base_0_0_5 = (y - 1) * 384 + (x + 4) * 3;
             const float v0 = input[base_0_0_5];
-            a5_0 += v0 * filterWeights[(n0 + 0) * 27 + 0];
-            a5_1 += v0 * filterWeights[(n0 + 1) * 27 + 0];
-            a5_2 += v0 * filterWeights[(n0 + 2) * 27 + 0];
-            a5_3 += v0 * filterWeights[(n0 + 3) * 27 + 0];
+            a5_0 += v0 * w0_0_0_0;
+            a5_1 += v0 * w0_0_1_0;
+            a5_2 += v0 * w0_0_2_0;
+            a5_3 += v0 * w0_0_3_0;
             const float v1 = input[base_0_0_5 + 1];
-            a5_0 += v1 * filterWeights[(n0 + 0) * 27 + 1];
-            a5_1 += v1 * filterWeights[(n0 + 1) * 27 + 1];
-            a5_2 += v1 * filterWeights[(n0 + 2) * 27 + 1];
-            a5_3 += v1 * filterWeights[(n0 + 3) * 27 + 1];
+            a5_0 += v1 * w0_0_0_1;
+            a5_1 += v1 * w0_0_1_1;
+            a5_2 += v1 * w0_0_2_1;
+            a5_3 += v1 * w0_0_3_1;
             const float v2 = input[base_0_0_5 + 2];
-            a5_0 += v2 * filterWeights[(n0 + 0) * 27 + 2];
-            a5_1 += v2 * filterWeights[(n0 + 1) * 27 + 2];
-            a5_2 += v2 * filterWeights[(n0 + 2) * 27 + 2];
-            a5_3 += v2 * filterWeights[(n0 + 3) * 27 + 2];
+            a5_0 += v2 * w0_0_0_2;
+            a5_1 += v2 * w0_0_1_2;
+            a5_2 += v2 * w0_0_2_2;
+            a5_3 += v2 * w0_0_3_2;
         }
 
         if (x < 123)
         {
             const int base_0_0_6 = (y - 1) * 384 + (x + 5) * 3;
             const float v0 = input[base_0_0_6];
-            a6_0 += v0 * filterWeights[(n0 + 0) * 27 + 0];
-            a6_1 += v0 * filterWeights[(n0 + 1) * 27 + 0];
-            a6_2 += v0 * filterWeights[(n0 + 2) * 27 + 0];
-            a6_3 += v0 * filterWeights[(n0 + 3) * 27 + 0];
+            a6_0 += v0 * w0_0_0_0;
+            a6_1 += v0 * w0_0_1_0;
+            a6_2 += v0 * w0_0_2_0;
+            a6_3 += v0 * w0_0_3_0;
             const float v1 = input[base_0_0_6 + 1];
-            a6_0 += v1 * filterWeights[(n0 + 0) * 27 + 1];
-            a6_1 += v1 * filterWeights[(n0 + 1) * 27 + 1];
-            a6_2 += v1 * filterWeights[(n0 + 2) * 27 + 1];
-            a6_3 += v1 * filterWeights[(n0 + 3) * 27 + 1];
+            a6_0 += v1 * w0_0_0_1;
+            a6_1 += v1 * w0_0_1_1;
+            a6_2 += v1 * w0_0_2_1;
+            a6_3 += v1 * w0_0_3_1;
             const float v2 = input[base_0_0_6 + 2];
-            a6_0 += v2 * filterWeights[(n0 + 0) * 27 + 2];
-            a6_1 += v2 * filterWeights[(n0 + 1) * 27 + 2];
-            a6_2 += v2 * filterWeights[(n0 + 2) * 27 + 2];
-            a6_3 += v2 * filterWeights[(n0 + 3) * 27 + 2];
+            a6_0 += v2 * w0_0_0_2;
+            a6_1 += v2 * w0_0_1_2;
+            a6_2 += v2 * w0_0_2_2;
+            a6_3 += v2 * w0_0_3_2;
         }
 
         if (x < 122)
         {
             const int base_0_0_7 = (y - 1) * 384 + (x + 6) * 3;
             const float v0 = input[base_0_0_7];
-            a7_0 += v0 * filterWeights[(n0 + 0) * 27 + 0];
-            a7_1 += v0 * filterWeights[(n0 + 1) * 27 + 0];
-            a7_2 += v0 * filterWeights[(n0 + 2) * 27 + 0];
-            a7_3 += v0 * filterWeights[(n0 + 3) * 27 + 0];
+            a7_0 += v0 * w0_0_0_0;
+            a7_1 += v0 * w0_0_1_0;
+            a7_2 += v0 * w0_0_2_0;
+            a7_3 += v0 * w0_0_3_0;
             const float v1 = input[base_0_0_7 + 1];
-            a7_0 += v1 * filterWeights[(n0 + 0) * 27 + 1];
-            a7_1 += v1 * filterWeights[(n0 + 1) * 27 + 1];
-            a7_2 += v1 * filterWeights[(n0 + 2) * 27 + 1];
-            a7_3 += v1 * filterWeights[(n0 + 3) * 27 + 1];
+            a7_0 += v1 * w0_0_0_1;
+            a7_1 += v1 * w0_0_1_1;
+            a7_2 += v1 * w0_0_2_1;
+            a7_3 += v1 * w0_0_3_1;
             const float v2 = input[base_0_0_7 + 2];
-            a7_0 += v2 * filterWeights[(n0 + 0) * 27 + 2];
-            a7_1 += v2 * filterWeights[(n0 + 1) * 27 + 2];
-            a7_2 += v2 * filterWeights[(n0 + 2) * 27 + 2];
-            a7_3 += v2 * filterWeights[(n0 + 3) * 27 + 2];
+            a7_0 += v2 * w0_0_0_2;
+            a7_1 += v2 * w0_0_1_2;
+            a7_2 += v2 * w0_0_2_2;
+            a7_3 += v2 * w0_0_3_2;
         }
 
         // tap (0, 1)
+        const float w0_1_0_0 = filterWeights[(n0 + 0) * 27 + 3];
+        const float w0_1_0_1 = filterWeights[(n0 + 0) * 27 + 4];
+        const float w0_1_0_2 = filterWeights[(n0 + 0) * 27 + 5];
+        const float w0_1_1_0 = filterWeights[(n0 + 1) * 27 + 3];
+        const float w0_1_1_1 = filterWeights[(n0 + 1) * 27 + 4];
+        const float w0_1_1_2 = filterWeights[(n0 + 1) * 27 + 5];
+        const float w0_1_2_0 = filterWeights[(n0 + 2) * 27 + 3];
+        const float w0_1_2_1 = filterWeights[(n0 + 2) * 27 + 4];
+        const float w0_1_2_2 = filterWeights[(n0 + 2) * 27 + 5];
+        const float w0_1_3_0 = filterWeights[(n0 + 3) * 27 + 3];
+        const float w0_1_3_1 = filterWeights[(n0 + 3) * 27 + 4];
+        const float w0_1_3_2 = filterWeights[(n0 + 3) * 27 + 5];
+
         {
             const int base_0_1_0 = (y - 1) * 384 + x * 3;
             const float v0 = input[base_0_1_0];
-            a0_0 += v0 * filterWeights[(n0 + 0) * 27 + 3];
-            a0_1 += v0 * filterWeights[(n0 + 1) * 27 + 3];
-            a0_2 += v0 * filterWeights[(n0 + 2) * 27 + 3];
-            a0_3 += v0 * filterWeights[(n0 + 3) * 27 + 3];
+            a0_0 += v0 * w0_1_0_0;
+            a0_1 += v0 * w0_1_1_0;
+            a0_2 += v0 * w0_1_2_0;
+            a0_3 += v0 * w0_1_3_0;
             const float v1 = input[base_0_1_0 + 1];
-            a0_0 += v1 * filterWeights[(n0 + 0) * 27 + 4];
-            a0_1 += v1 * filterWeights[(n0 + 1) * 27 + 4];
-            a0_2 += v1 * filterWeights[(n0 + 2) * 27 + 4];
-            a0_3 += v1 * filterWeights[(n0 + 3) * 27 + 4];
+            a0_0 += v1 * w0_1_0_1;
+            a0_1 += v1 * w0_1_1_1;
+            a0_2 += v1 * w0_1_2_1;
+            a0_3 += v1 * w0_1_3_1;
             const float v2 = input[base_0_1_0 + 2];
-            a0_0 += v2 * filterWeights[(n0 + 0) * 27 + 5];
-            a0_1 += v2 * filterWeights[(n0 + 1) * 27 + 5];
-            a0_2 += v2 * filterWeights[(n0 + 2) * 27 + 5];
-            a0_3 += v2 * filterWeights[(n0 + 3) * 27 + 5];
+            a0_0 += v2 * w0_1_0_2;
+            a0_1 += v2 * w0_1_1_2;
+            a0_2 += v2 * w0_1_2_2;
+            a0_3 += v2 * w0_1_3_2;
         }
 
         if (x < 127)
         {
             const int base_0_1_1 = (y - 1) * 384 + (x + 1) * 3;
             const float v0 = input[base_0_1_1];
-            a1_0 += v0 * filterWeights[(n0 + 0) * 27 + 3];
-            a1_1 += v0 * filterWeights[(n0 + 1) * 27 + 3];
-            a1_2 += v0 * filterWeights[(n0 + 2) * 27 + 3];
-            a1_3 += v0 * filterWeights[(n0 + 3) * 27 + 3];
+            a1_0 += v0 * w0_1_0_0;
+            a1_1 += v0 * w0_1_1_0;
+            a1_2 += v0 * w0_1_2_0;
+            a1_3 += v0 * w0_1_3_0;
             const float v1 = input[base_0_1_1 + 1];
-            a1_0 += v1 * filterWeights[(n0 + 0) * 27 + 4];
-            a1_1 += v1 * filterWeights[(n0 + 1) * 27 + 4];
-            a1_2 += v1 * filterWeights[(n0 + 2) * 27 + 4];
-            a1_3 += v1 * filterWeights[(n0 + 3) * 27 + 4];
+            a1_0 += v1 * w0_1_0_1;
+            a1_1 += v1 * w0_1_1_1;
+            a1_2 += v1 * w0_1_2_1;
+            a1_3 += v1 * w0_1_3_1;
             const float v2 = input[base_0_1_1 + 2];
-            a1_0 += v2 * filterWeights[(n0 + 0) * 27 + 5];
-            a1_1 += v2 * filterWeights[(n0 + 1) * 27 + 5];
-            a1_2 += v2 * filterWeights[(n0 + 2) * 27 + 5];
-            a1_3 += v2 * filterWeights[(n0 + 3) * 27 + 5];
+            a1_0 += v2 * w0_1_0_2;
+            a1_1 += v2 * w0_1_1_2;
+            a1_2 += v2 * w0_1_2_2;
+            a1_3 += v2 * w0_1_3_2;
         }
 
         if (x < 126)
         {
             const int base_0_1_2 = (y - 1) * 384 + (x + 2) * 3;
             const float v0 = input[base_0_1_2];
-            a2_0 += v0 * filterWeights[(n0 + 0) * 27 + 3];
-            a2_1 += v0 * filterWeights[(n0 + 1) * 27 + 3];
-            a2_2 += v0 * filterWeights[(n0 + 2) * 27 + 3];
-            a2_3 += v0 * filterWeights[(n0 + 3) * 27 + 3];
+            a2_0 += v0 * w0_1_0_0;
+            a2_1 += v0 * w0_1_1_0;
+            a2_2 += v0 * w0_1_2_0;
+            a2_3 += v0 * w0_1_3_0;
             const float v1 = input[base_0_1_2 + 1];
-            a2_0 += v1 * filterWeights[(n0 + 0) * 27 + 4];
-            a2_1 += v1 * filterWeights[(n0 + 1) * 27 + 4];
-            a2_2 += v1 * filterWeights[(n0 + 2) * 27 + 4];
-            a2_3 += v1 * filterWeights[(n0 + 3) * 27 + 4];
+            a2_0 += v1 * w0_1_0_1;
+            a2_1 += v1 * w0_1_1_1;
+            a2_2 += v1 * w0_1_2_1;
+            a2_3 += v1 * w0_1_3_1;
             const float v2 = input[base_0_1_2 + 2];
-            a2_0 += v2 * filterWeights[(n0 + 0) * 27 + 5];
-            a2_1 += v2 * filterWeights[(n0 + 1) * 27 + 5];
-            a2_2 += v2 * filterWeights[(n0 + 2) * 27 + 5];
-            a2_3 += v2 * filterWeights[(n0 + 3) * 27 + 5];
+            a2_0 += v2 * w0_1_0_2;
+            a2_1 += v2 * w0_1_1_2;
+            a2_2 += v2 * w0_1_2_2;
+            a2_3 += v2 * w0_1_3_2;
         }
 
         if (x < 125)
         {
             const int base_0_1_3 = (y - 1) * 384 + (x + 3) * 3;
             const float v0 = input[base_0_1_3];
-            a3_0 += v0 * filterWeights[(n0 + 0) * 27 + 3];
-            a3_1 += v0 * filterWeights[(n0 + 1) * 27 + 3];
-            a3_2 += v0 * filterWeights[(n0 + 2) * 27 + 3];
-            a3_3 += v0 * filterWeights[(n0 + 3) * 27 + 3];
+            a3_0 += v0 * w0_1_0_0;
+            a3_1 += v0 * w0_1_1_0;
+            a3_2 += v0 * w0_1_2_0;
+            a3_3 += v0 * w0_1_3_0;
             const float v1 = input[base_0_1_3 + 1];
-            a3_0 += v1 * filterWeights[(n0 + 0) * 27 + 4];
-            a3_1 += v1 * filterWeights[(n0 + 1) * 27 + 4];
-            a3_2 += v1 * filterWeights[(n0 + 2) * 27 + 4];
-            a3_3 += v1 * filterWeights[(n0 + 3) * 27 + 4];
+            a3_0 += v1 * w0_1_0_1;
+            a3_1 += v1 * w0_1_1_1;
+            a3_2 += v1 * w0_1_2_1;
+            a3_3 += v1 * w0_1_3_1;
             const float v2 = input[base_0_1_3 + 2];
-            a3_0 += v2 * filterWeights[(n0 + 0) * 27 + 5];
-            a3_1 += v2 * filterWeights[(n0 + 1) * 27 + 5];
-            a3_2 += v2 * filterWeights[(n0 + 2) * 27 + 5];
-            a3_3 += v2 * filterWeights[(n0 + 3) * 27 + 5];
+            a3_0 += v2 * w0_1_0_2;
+            a3_1 += v2 * w0_1_1_2;
+            a3_2 += v2 * w0_1_2_2;
+            a3_3 += v2 * w0_1_3_2;
         }
 
         if (x < 124)
         {
             const int base_0_1_4 = (y - 1) * 384 + (x + 4) * 3;
             const float v0 = input[base_0_1_4];
-            a4_0 += v0 * filterWeights[(n0 + 0) * 27 + 3];
-            a4_1 += v0 * filterWeights[(n0 + 1) * 27 + 3];
-            a4_2 += v0 * filterWeights[(n0 + 2) * 27 + 3];
-            a4_3 += v0 * filterWeights[(n0 + 3) * 27 + 3];
+            a4_0 += v0 * w0_1_0_0;
+            a4_1 += v0 * w0_1_1_0;
+            a4_2 += v0 * w0_1_2_0;
+            a4_3 += v0 * w0_1_3_0;
             const float v1 = input[base_0_1_4 + 1];
-            a4_0 += v1 * filterWeights[(n0 + 0) * 27 + 4];
-            a4_1 += v1 * filterWeights[(n0 + 1) * 27 + 4];
-            a4_2 += v1 * filterWeights[(n0 + 2) * 27 + 4];
-            a4_3 += v1 * filterWeights[(n0 + 3) * 27 + 4];
+            a4_0 += v1 * w0_1_0_1;
+            a4_1 += v1 * w0_1_1_1;
+            a4_2 += v1 * w0_1_2_1;
+            a4_3 += v1 * w0_1_3_1;
             const float v2 = input[base_0_1_4 + 2];
-            a4_0 += v2 * filterWeights[(n0 + 0) * 27 + 5];
-            a4_1 += v2 * filterWeights[(n0 + 1) * 27 + 5];
-            a4_2 += v2 * filterWeights[(n0 + 2) * 27 + 5];
-            a4_3 += v2 * filterWeights[(n0 + 3) * 27 + 5];
+            a4_0 += v2 * w0_1_0_2;
+            a4_1 += v2 * w0_1_1_2;
+            a4_2 += v2 * w0_1_2_2;
+            a4_3 += v2 * w0_1_3_2;
         }
 
         if (x < 123)
         {
             const int base_0_1_5 = (y - 1) * 384 + (x + 5) * 3;
             const float v0 = input[base_0_1_5];
-            a5_0 += v0 * filterWeights[(n0 + 0) * 27 + 3];
-            a5_1 += v0 * filterWeights[(n0 + 1) * 27 + 3];
-            a5_2 += v0 * filterWeights[(n0 + 2) * 27 + 3];
-            a5_3 += v0 * filterWeights[(n0 + 3) * 27 + 3];
+            a5_0 += v0 * w0_1_0_0;
+            a5_1 += v0 * w0_1_1_0;
+            a5_2 += v0 * w0_1_2_0;
+            a5_3 += v0 * w0_1_3_0;
             const float v1 = input[base_0_1_5 + 1];
-            a5_0 += v1 * filterWeights[(n0 + 0) * 27 + 4];
-            a5_1 += v1 * filterWeights[(n0 + 1) * 27 + 4];
-            a5_2 += v1 * filterWeights[(n0 + 2) * 27 + 4];
-            a5_3 += v1 * filterWeights[(n0 + 3) * 27 + 4];
+            a5_0 += v1 * w0_1_0_1;
+            a5_1 += v1 * w0_1_1_1;
+            a5_2 += v1 * w0_1_2_1;
+            a5_3 += v1 * w0_1_3_1;
             const float v2 = input[base_0_1_5 + 2];
-            a5_0 += v2 * filterWeights[(n0 + 0) * 27 + 5];
-            a5_1 += v2 * filterWeights[(n0 + 1) * 27 + 5];
-            a5_2 += v2 * filterWeights[(n0 + 2) * 27 + 5];
-            a5_3 += v2 * filterWeights[(n0 + 3) * 27 + 5];
+            a5_0 += v2 * w0_1_0_2;
+            a5_1 += v2 * w0_1_1_2;
+            a5_2 += v2 * w0_1_2_2;
+            a5_3 += v2 * w0_1_3_2;
         }
 
         if (x < 122)
         {
             const int base_0_1_6 = (y - 1) * 384 + (x + 6) * 3;
             const float v0 = input[base_0_1_6];
-            a6_0 += v0 * filterWeights[(n0 + 0) * 27 + 3];
-            a6_1 += v0 * filterWeights[(n0 + 1) * 27 + 3];
-            a6_2 += v0 * filterWeights[(n0 + 2) * 27 + 3];
-            a6_3 += v0 * filterWeights[(n0 + 3) * 27 + 3];
+            a6_0 += v0 * w0_1_0_0;
+            a6_1 += v0 * w0_1_1_0;
+            a6_2 += v0 * w0_1_2_0;
+            a6_3 += v0 * w0_1_3_0;
             const float v1 = input[base_0_1_6 + 1];
-            a6_0 += v1 * filterWeights[(n0 + 0) * 27 + 4];
-            a6_1 += v1 * filterWeights[(n0 + 1) * 27 + 4];
-            a6_2 += v1 * filterWeights[(n0 + 2) * 27 + 4];
-            a6_3 += v1 * filterWeights[(n0 + 3) * 27 + 4];
+            a6_0 += v1 * w0_1_0_1;
+            a6_1 += v1 * w0_1_1_1;
+            a6_2 += v1 * w0_1_2_1;
+            a6_3 += v1 * w0_1_3_1;
             const float v2 = input[base_0_1_6 + 2];
-            a6_0 += v2 * filterWeights[(n0 + 0) * 27 + 5];
-            a6_1 += v2 * filterWeights[(n0 + 1) * 27 + 5];
-            a6_2 += v2 * filterWeights[(n0 + 2) * 27 + 5];
-            a6_3 += v2 * filterWeights[(n0 + 3) * 27 + 5];
+            a6_0 += v2 * w0_1_0_2;
+            a6_1 += v2 * w0_1_1_2;
+            a6_2 += v2 * w0_1_2_2;
+            a6_3 += v2 * w0_1_3_2;
         }
 
         if (x < 121)
         {
             const int base_0_1_7 = (y - 1) * 384 + (x + 7) * 3;
             const float v0 = input[base_0_1_7];
-            a7_0 += v0 * filterWeights[(n0 + 0) * 27 + 3];
-            a7_1 += v0 * filterWeights[(n0 + 1) * 27 + 3];
-            a7_2 += v0 * filterWeights[(n0 + 2) * 27 + 3];
-            a7_3 += v0 * filterWeights[(n0 + 3) * 27 + 3];
+            a7_0 += v0 * w0_1_0_0;
+            a7_1 += v0 * w0_1_1_0;
+            a7_2 += v0 * w0_1_2_0;
+            a7_3 += v0 * w0_1_3_0;
             const float v1 = input[base_0_1_7 + 1];
-            a7_0 += v1 * filterWeights[(n0 + 0) * 27 + 4];
-            a7_1 += v1 * filterWeights[(n0 + 1) * 27 + 4];
-            a7_2 += v1 * filterWeights[(n0 + 2) * 27 + 4];
-            a7_3 += v1 * filterWeights[(n0 + 3) * 27 + 4];
+            a7_0 += v1 * w0_1_0_1;
+            a7_1 += v1 * w0_1_1_1;
+            a7_2 += v1 * w0_1_2_1;
+            a7_3 += v1 * w0_1_3_1;
             const float v2 = input[base_0_1_7 + 2];
-            a7_0 += v2 * filterWeights[(n0 + 0) * 27 + 5];
-            a7_1 += v2 * filterWeights[(n0 + 1) * 27 + 5];
-            a7_2 += v2 * filterWeights[(n0 + 2) * 27 + 5];
-            a7_3 += v2 * filterWeights[(n0 + 3) * 27 + 5];
+            a7_0 += v2 * w0_1_0_2;
+            a7_1 += v2 * w0_1_1_2;
+            a7_2 += v2 * w0_1_2_2;
+            a7_3 += v2 * w0_1_3_2;
         }
 
         // tap (0, 2)
+        const float w0_2_0_0 = filterWeights[(n0 + 0) * 27 + 6];
+        const float w0_2_0_1 = filterWeights[(n0 + 0) * 27 + 7];
+        const float w0_2_0_2 = filterWeights[(n0 + 0) * 27 + 8];
+        const float w0_2_1_0 = filterWeights[(n0 + 1) * 27 + 6];
+        const float w0_2_1_1 = filterWeights[(n0 + 1) * 27 + 7];
+        const float w0_2_1_2 = filterWeights[(n0 + 1) * 27 + 8];
+        const float w0_2_2_0 = filterWeights[(n0 + 2) * 27 + 6];
+        const float w0_2_2_1 = filterWeights[(n0 + 2) * 27 + 7];
+        const float w0_2_2_2 = filterWeights[(n0 + 2) * 27 + 8];
+        const float w0_2_3_0 = filterWeights[(n0 + 3) * 27 + 6];
+        const float w0_2_3_1 = filterWeights[(n0 + 3) * 27 + 7];
+        const float w0_2_3_2 = filterWeights[(n0 + 3) * 27 + 8];
+
         if (x < 127)
         {
             const int base_0_2_0 = (y - 1) * 384 + (x + 1) * 3;
             const float v0 = input[base_0_2_0];
-            a0_0 += v0 * filterWeights[(n0 + 0) * 27 + 6];
-            a0_1 += v0 * filterWeights[(n0 + 1) * 27 + 6];
-            a0_2 += v0 * filterWeights[(n0 + 2) * 27 + 6];
-            a0_3 += v0 * filterWeights[(n0 + 3) * 27 + 6];
+            a0_0 += v0 * w0_2_0_0;
+            a0_1 += v0 * w0_2_1_0;
+            a0_2 += v0 * w0_2_2_0;
+            a0_3 += v0 * w0_2_3_0;
             const float v1 = input[base_0_2_0 + 1];
-            a0_0 += v1 * filterWeights[(n0 + 0) * 27 + 7];
-            a0_1 += v1 * filterWeights[(n0 + 1) * 27 + 7];
-            a0_2 += v1 * filterWeights[(n0 + 2) * 27 + 7];
-            a0_3 += v1 * filterWeights[(n0 + 3) * 27 + 7];
+            a0_0 += v1 * w0_2_0_1;
+            a0_1 += v1 * w0_2_1_1;
+            a0_2 += v1 * w0_2_2_1;
+            a0_3 += v1 * w0_2_3_1;
             const float v2 = input[base_0_2_0 + 2];
-            a0_0 += v2 * filterWeights[(n0 + 0) * 27 + 8];
-            a0_1 += v2 * filterWeights[(n0 + 1) * 27 + 8];
-            a0_2 += v2 * filterWeights[(n0 + 2) * 27 + 8];
-            a0_3 += v2 * filterWeights[(n0 + 3) * 27 + 8];
+            a0_0 += v2 * w0_2_0_2;
+            a0_1 += v2 * w0_2_1_2;
+            a0_2 += v2 * w0_2_2_2;
+            a0_3 += v2 * w0_2_3_2;
         }
 
         if (x < 126)
         {
             const int base_0_2_1 = (y - 1) * 384 + (x + 2) * 3;
             const float v0 = input[base_0_2_1];
-            a1_0 += v0 * filterWeights[(n0 + 0) * 27 + 6];
-            a1_1 += v0 * filterWeights[(n0 + 1) * 27 + 6];
-            a1_2 += v0 * filterWeights[(n0 + 2) * 27 + 6];
-            a1_3 += v0 * filterWeights[(n0 + 3) * 27 + 6];
+            a1_0 += v0 * w0_2_0_0;
+            a1_1 += v0 * w0_2_1_0;
+            a1_2 += v0 * w0_2_2_0;
+            a1_3 += v0 * w0_2_3_0;
             const float v1 = input[base_0_2_1 + 1];
-            a1_0 += v1 * filterWeights[(n0 + 0) * 27 + 7];
-            a1_1 += v1 * filterWeights[(n0 + 1) * 27 + 7];
-            a1_2 += v1 * filterWeights[(n0 + 2) * 27 + 7];
-            a1_3 += v1 * filterWeights[(n0 + 3) * 27 + 7];
+            a1_0 += v1 * w0_2_0_1;
+            a1_1 += v1 * w0_2_1_1;
+            a1_2 += v1 * w0_2_2_1;
+            a1_3 += v1 * w0_2_3_1;
             const float v2 = input[base_0_2_1 + 2];
-            a1_0 += v2 * filterWeights[(n0 + 0) * 27 + 8];
-            a1_1 += v2 * filterWeights[(n0 + 1) * 27 + 8];
-            a1_2 += v2 * filterWeights[(n0 + 2) * 27 + 8];
-            a1_3 += v2 * filterWeights[(n0 + 3) * 27 + 8];
+            a1_0 += v2 * w0_2_0_2;
+            a1_1 += v2 * w0_2_1_2;
+            a1_2 += v2 * w0_2_2_2;
+            a1_3 += v2 * w0_2_3_2;
         }
 
         if (x < 125)
         {
             const int base_0_2_2 = (y - 1) * 384 + (x + 3) * 3;
             const float v0 = input[base_0_2_2];
-            a2_0 += v0 * filterWeights[(n0 + 0) * 27 + 6];
-            a2_1 += v0 * filterWeights[(n0 + 1) * 27 + 6];
-            a2_2 += v0 * filterWeights[(n0 + 2) * 27 + 6];
-            a2_3 += v0 * filterWeights[(n0 + 3) * 27 + 6];
+            a2_0 += v0 * w0_2_0_0;
+            a2_1 += v0 * w0_2_1_0;
+            a2_2 += v0 * w0_2_2_0;
+            a2_3 += v0 * w0_2_3_0;
             const float v1 = input[base_0_2_2 + 1];
-            a2_0 += v1 * filterWeights[(n0 + 0) * 27 + 7];
-            a2_1 += v1 * filterWeights[(n0 + 1) * 27 + 7];
-            a2_2 += v1 * filterWeights[(n0 + 2) * 27 + 7];
-            a2_3 += v1 * filterWeights[(n0 + 3) * 27 + 7];
+            a2_0 += v1 * w0_2_0_1;
+            a2_1 += v1 * w0_2_1_1;
+            a2_2 += v1 * w0_2_2_1;
+            a2_3 += v1 * w0_2_3_1;
             const float v2 = input[base_0_2_2 + 2];
-            a2_0 += v2 * filterWeights[(n0 + 0) * 27 + 8];
-            a2_1 += v2 * filterWeights[(n0 + 1) * 27 + 8];
-            a2_2 += v2 * filterWeights[(n0 + 2) * 27 + 8];
-            a2_3 += v2 * filterWeights[(n0 + 3) * 27 + 8];
+            a2_0 += v2 * w0_2_0_2;
+            a2_1 += v2 * w0_2_1_2;
+            a2_2 += v2 * w0_2_2_2;
+            a2_3 += v2 * w0_2_3_2;
         }
 
         if (x < 124)
         {
             const int base_0_2_3 = (y - 1) * 384 + (x + 4) * 3;
             const float v0 = input[base_0_2_3];
-            a3_0 += v0 * filterWeights[(n0 + 0) * 27 + 6];
-            a3_1 += v0 * filterWeights[(n0 + 1) * 27 + 6];
-            a3_2 += v0 * filterWeights[(n0 + 2) * 27 + 6];
-            a3_3 += v0 * filterWeights[(n0 + 3) * 27 + 6];
+            a3_0 += v0 * w0_2_0_0;
+            a3_1 += v0 * w0_2_1_0;
+            a3_2 += v0 * w0_2_2_0;
+            a3_3 += v0 * w0_2_3_0;
             const float v1 = input[base_0_2_3 + 1];
-            a3_0 += v1 * filterWeights[(n0 + 0) * 27 + 7];
-            a3_1 += v1 * filterWeights[(n0 + 1) * 27 + 7];
-            a3_2 += v1 * filterWeights[(n0 + 2) * 27 + 7];
-            a3_3 += v1 * filterWeights[(n0 + 3) * 27 + 7];
+            a3_0 += v1 * w0_2_0_1;
+            a3_1 += v1 * w0_2_1_1;
+            a3_2 += v1 * w0_2_2_1;
+            a3_3 += v1 * w0_2_3_1;
             const float v2 = input[base_0_2_3 + 2];
-            a3_0 += v2 * filterWeights[(n0 + 0) * 27 + 8];
-            a3_1 += v2 * filterWeights[(n0 + 1) * 27 + 8];
-            a3_2 += v2 * filterWeights[(n0 + 2) * 27 + 8];
-            a3_3 += v2 * filterWeights[(n0 + 3) * 27 + 8];
+            a3_0 += v2 * w0_2_0_2;
+            a3_1 += v2 * w0_2_1_2;
+            a3_2 += v2 * w0_2_2_2;
+            a3_3 += v2 * w0_2_3_2;
         }
 
         if (x < 123)
         {
             const int base_0_2_4 = (y - 1) * 384 + (x + 5) * 3;
             const float v0 = input[base_0_2_4];
-            a4_0 += v0 * filterWeights[(n0 + 0) * 27 + 6];
-            a4_1 += v0 * filterWeights[(n0 + 1) * 27 + 6];
-            a4_2 += v0 * filterWeights[(n0 + 2) * 27 + 6];
-            a4_3 += v0 * filterWeights[(n0 + 3) * 27 + 6];
+            a4_0 += v0 * w0_2_0_0;
+            a4_1 += v0 * w0_2_1_0;
+            a4_2 += v0 * w0_2_2_0;
+            a4_3 += v0 * w0_2_3_0;
             const float v1 = input[base_0_2_4 + 1];
-            a4_0 += v1 * filterWeights[(n0 + 0) * 27 + 7];
-            a4_1 += v1 * filterWeights[(n0 + 1) * 27 + 7];
-            a4_2 += v1 * filterWeights[(n0 + 2) * 27 + 7];
-            a4_3 += v1 * filterWeights[(n0 + 3) * 27 + 7];
+            a4_0 += v1 * w0_2_0_1;
+            a4_1 += v1 * w0_2_1_1;
+            a4_2 += v1 * w0_2_2_1;
+            a4_3 += v1 * w0_2_3_1;
             const float v2 = input[base_0_2_4 + 2];
-            a4_0 += v2 * filterWeights[(n0 + 0) * 27 + 8];
-            a4_1 += v2 * filterWeights[(n0 + 1) * 27 + 8];
-            a4_2 += v2 * filterWeights[(n0 + 2) * 27 + 8];
-            a4_3 += v2 * filterWeights[(n0 + 3) * 27 + 8];
+            a4_0 += v2 * w0_2_0_2;
+            a4_1 += v2 * w0_2_1_2;
+            a4_2 += v2 * w0_2_2_2;
+            a4_3 += v2 * w0_2_3_2;
         }
 
         if (x < 122)
         {
             const int base_0_2_5 = (y - 1) * 384 + (x + 6) * 3;
             const float v0 = input[base_0_2_5];
-            a5_0 += v0 * filterWeights[(n0 + 0) * 27 + 6];
-            a5_1 += v0 * filterWeights[(n0 + 1) * 27 + 6];
-            a5_2 += v0 * filterWeights[(n0 + 2) * 27 + 6];
-            a5_3 += v0 * filterWeights[(n0 + 3) * 27 + 6];
+            a5_0 += v0 * w0_2_0_0;
+            a5_1 += v0 * w0_2_1_0;
+            a5_2 += v0 * w0_2_2_0;
+            a5_3 += v0 * w0_2_3_0;
             const float v1 = input[base_0_2_5 + 1];
-            a5_0 += v1 * filterWeights[(n0 + 0) * 27 + 7];
-            a5_1 += v1 * filterWeights[(n0 + 1) * 27 + 7];
-            a5_2 += v1 * filterWeights[(n0 + 2) * 27 + 7];
-            a5_3 += v1 * filterWeights[(n0 + 3) * 27 + 7];
+            a5_0 += v1 * w0_2_0_1;
+            a5_1 += v1 * w0_2_1_1;
+            a5_2 += v1 * w0_2_2_1;
+            a5_3 += v1 * w0_2_3_1;
             const float v2 = input[base_0_2_5 + 2];
-            a5_0 += v2 * filterWeights[(n0 + 0) * 27 + 8];
-            a5_1 += v2 * filterWeights[(n0 + 1) * 27 + 8];
-            a5_2 += v2 * filterWeights[(n0 + 2) * 27 + 8];
-            a5_3 += v2 * filterWeights[(n0 + 3) * 27 + 8];
+            a5_0 += v2 * w0_2_0_2;
+            a5_1 += v2 * w0_2_1_2;
+            a5_2 += v2 * w0_2_2_2;
+            a5_3 += v2 * w0_2_3_2;
         }
 
         if (x < 121)
         {
             const int base_0_2_6 = (y - 1) * 384 + (x + 7) * 3;
             const float v0 = input[base_0_2_6];
-            a6_0 += v0 * filterWeights[(n0 + 0) * 27 + 6];
-            a6_1 += v0 * filterWeights[(n0 + 1) * 27 + 6];
-            a6_2 += v0 * filterWeights[(n0 + 2) * 27 + 6];
-            a6_3 += v0 * filterWeights[(n0 + 3) * 27 + 6];
+            a6_0 += v0 * w0_2_0_0;
+            a6_1 += v0 * w0_2_1_0;
+            a6_2 += v0 * w0_2_2_0;
+            a6_3 += v0 * w0_2_3_0;
             const float v1 = input[base_0_2_6 + 1];
-            a6_0 += v1 * filterWeights[(n0 + 0) * 27 + 7];
-            a6_1 += v1 * filterWeights[(n0 + 1) * 27 + 7];
-            a6_2 += v1 * filterWeights[(n0 + 2) * 27 + 7];
-            a6_3 += v1 * filterWeights[(n0 + 3) * 27 + 7];
+            a6_0 += v1 * w0_2_0_1;
+            a6_1 += v1 * w0_2_1_1;
+            a6_2 += v1 * w0_2_2_1;
+            a6_3 += v1 * w0_2_3_1;
             const float v2 = input[base_0_2_6 + 2];
-            a6_0 += v2 * filterWeights[(n0 + 0) * 27 + 8];
-            a6_1 += v2 * filterWeights[(n0 + 1) * 27 + 8];
-            a6_2 += v2 * filterWeights[(n0 + 2) * 27 + 8];
-            a6_3 += v2 * filterWeights[(n0 + 3) * 27 + 8];
+            a6_0 += v2 * w0_2_0_2;
+            a6_1 += v2 * w0_2_1_2;
+            a6_2 += v2 * w0_2_2_2;
+            a6_3 += v2 * w0_2_3_2;
         }
 
         if (x < 120)
         {
             const int base_0_2_7 = (y - 1) * 384 + (x + 8) * 3;
             const float v0 = input[base_0_2_7];
-            a7_0 += v0 * filterWeights[(n0 + 0) * 27 + 6];
-            a7_1 += v0 * filterWeights[(n0 + 1) * 27 + 6];
-            a7_2 += v0 * filterWeights[(n0 + 2) * 27 + 6];
-            a7_3 += v0 * filterWeights[(n0 + 3) * 27 + 6];
+            a7_0 += v0 * w0_2_0_0;
+            a7_1 += v0 * w0_2_1_0;
+            a7_2 += v0 * w0_2_2_0;
+            a7_3 += v0 * w0_2_3_0;
             const float v1 = input[base_0_2_7 + 1];
-            a7_0 += v1 * filterWeights[(n0 + 0) * 27 + 7];
-            a7_1 += v1 * filterWeights[(n0 + 1) * 27 + 7];
-            a7_2 += v1 * filterWeights[(n0 + 2) * 27 + 7];
-            a7_3 += v1 * filterWeights[(n0 + 3) * 27 + 7];
+            a7_0 += v1 * w0_2_0_1;
+            a7_1 += v1 * w0_2_1_1;
+            a7_2 += v1 * w0_2_2_1;
+            a7_3 += v1 * w0_2_3_1;
             const float v2 = input[base_0_2_7 + 2];
-            a7_0 += v2 * filterWeights[(n0 + 0) * 27 + 8];
-            a7_1 += v2 * filterWeights[(n0 + 1) * 27 + 8];
-            a7_2 += v2 * filterWeights[(n0 + 2) * 27 + 8];
-            a7_3 += v2 * filterWeights[(n0 + 3) * 27 + 8];
+            a7_0 += v2 * w0_2_0_2;
+            a7_1 += v2 * w0_2_1_2;
+            a7_2 += v2 * w0_2_2_2;
+            a7_3 += v2 * w0_2_3_2;
         }
     }
 
     // tap (1, 0)
+    const float w1_0_0_0 = filterWeights[(n0 + 0) * 27 + 9];
+    const float w1_0_0_1 = filterWeights[(n0 + 0) * 27 + 10];
+    const float w1_0_0_2 = filterWeights[(n0 + 0) * 27 + 11];
+    const float w1_0_1_0 = filterWeights[(n0 + 1) * 27 + 9];
+    const float w1_0_1_1 = filterWeights[(n0 + 1) * 27 + 10];
+    const float w1_0_1_2 = filterWeights[(n0 + 1) * 27 + 11];
+    const float w1_0_2_0 = filterWeights[(n0 + 2) * 27 + 9];
+    const float w1_0_2_1 = filterWeights[(n0 + 2) * 27 + 10];
+    const float w1_0_2_2 = filterWeights[(n0 + 2) * 27 + 11];
+    const float w1_0_3_0 = filterWeights[(n0 + 3) * 27 + 9];
+    const float w1_0_3_1 = filterWeights[(n0 + 3) * 27 + 10];
+    const float w1_0_3_2 = filterWeights[(n0 + 3) * 27 + 11];
+
     if (x >= 1)
     {
         const int base_1_0_0 = y * 384 + (x - 1) * 3;
         const float v0 = input[base_1_0_0];
-        a0_0 += v0 * filterWeights[(n0 + 0) * 27 + 9];
-        a0_1 += v0 * filterWeights[(n0 + 1) * 27 + 9];
-        a0_2 += v0 * filterWeights[(n0 + 2) * 27 + 9];
-        a0_3 += v0 * filterWeights[(n0 + 3) * 27 + 9];
+        a0_0 += v0 * w1_0_0_0;
+        a0_1 += v0 * w1_0_1_0;
+        a0_2 += v0 * w1_0_2_0;
+        a0_3 += v0 * w1_0_3_0;
         const float v1 = input[base_1_0_0 + 1];
-        a0_0 += v1 * filterWeights[(n0 + 0) * 27 + 10];
-        a0_1 += v1 * filterWeights[(n0 + 1) * 27 + 10];
-        a0_2 += v1 * filterWeights[(n0 + 2) * 27 + 10];
-        a0_3 += v1 * filterWeights[(n0 + 3) * 27 + 10];
+        a0_0 += v1 * w1_0_0_1;
+        a0_1 += v1 * w1_0_1_1;
+        a0_2 += v1 * w1_0_2_1;
+        a0_3 += v1 * w1_0_3_1;
         const float v2 = input[base_1_0_0 + 2];
-        a0_0 += v2 * filterWeights[(n0 + 0) * 27 + 11];
-        a0_1 += v2 * filterWeights[(n0 + 1) * 27 + 11];
-        a0_2 += v2 * filterWeights[(n0 + 2) * 27 + 11];
-        a0_3 += v2 * filterWeights[(n0 + 3) * 27 + 11];
+        a0_0 += v2 * w1_0_0_2;
+        a0_1 += v2 * w1_0_1_2;
+        a0_2 += v2 * w1_0_2_2;
+        a0_3 += v2 * w1_0_3_2;
     }
 
     {
         const int base_1_0_1 = y * 384 + x * 3;
         const float v0 = input[base_1_0_1];
-        a1_0 += v0 * filterWeights[(n0 + 0) * 27 + 9];
-        a1_1 += v0 * filterWeights[(n0 + 1) * 27 + 9];
-        a1_2 += v0 * filterWeights[(n0 + 2) * 27 + 9];
-        a1_3 += v0 * filterWeights[(n0 + 3) * 27 + 9];
+        a1_0 += v0 * w1_0_0_0;
+        a1_1 += v0 * w1_0_1_0;
+        a1_2 += v0 * w1_0_2_0;
+        a1_3 += v0 * w1_0_3_0;
         const float v1 = input[base_1_0_1 + 1];
-        a1_0 += v1 * filterWeights[(n0 + 0) * 27 + 10];
-        a1_1 += v1 * filterWeights[(n0 + 1) * 27 + 10];
-        a1_2 += v1 * filterWeights[(n0 + 2) * 27 + 10];
-        a1_3 += v1 * filterWeights[(n0 + 3) * 27 + 10];
+        a1_0 += v1 * w1_0_0_1;
+        a1_1 += v1 * w1_0_1_1;
+        a1_2 += v1 * w1_0_2_1;
+        a1_3 += v1 * w1_0_3_1;
         const float v2 = input[base_1_0_1 + 2];
-        a1_0 += v2 * filterWeights[(n0 + 0) * 27 + 11];
-        a1_1 += v2 * filterWeights[(n0 + 1) * 27 + 11];
-        a1_2 += v2 * filterWeights[(n0 + 2) * 27 + 11];
-        a1_3 += v2 * filterWeights[(n0 + 3) * 27 + 11];
+        a1_0 += v2 * w1_0_0_2;
+        a1_1 += v2 * w1_0_1_2;
+        a1_2 += v2 * w1_0_2_2;
+        a1_3 += v2 * w1_0_3_2;
     }
 
     if (x < 127)
     {
         const int base_1_0_2 = y * 384 + (x + 1) * 3;
         const float v0 = input[base_1_0_2];
-        a2_0 += v0 * filterWeights[(n0 + 0) * 27 + 9];
-        a2_1 += v0 * filterWeights[(n0 + 1) * 27 + 9];
-        a2_2 += v0 * filterWeights[(n0 + 2) * 27 + 9];
-        a2_3 += v0 * filterWeights[(n0 + 3) * 27 + 9];
+        a2_0 += v0 * w1_0_0_0;
+        a2_1 += v0 * w1_0_1_0;
+        a2_2 += v0 * w1_0_2_0;
+        a2_3 += v0 * w1_0_3_0;
         const float v1 = input[base_1_0_2 + 1];
-        a2_0 += v1 * filterWeights[(n0 + 0) * 27 + 10];
-        a2_1 += v1 * filterWeights[(n0 + 1) * 27 + 10];
-        a2_2 += v1 * filterWeights[(n0 + 2) * 27 + 10];
-        a2_3 += v1 * filterWeights[(n0 + 3) * 27 + 10];
+        a2_0 += v1 * w1_0_0_1;
+        a2_1 += v1 * w1_0_1_1;
+        a2_2 += v1 * w1_0_2_1;
+        a2_3 += v1 * w1_0_3_1;
         const float v2 = input[base_1_0_2 + 2];
-        a2_0 += v2 * filterWeights[(n0 + 0) * 27 + 11];
-        a2_1 += v2 * filterWeights[(n0 + 1) * 27 + 11];
-        a2_2 += v2 * filterWeights[(n0 + 2) * 27 + 11];
-        a2_3 += v2 * filterWeights[(n0 + 3) * 27 + 11];
+        a2_0 += v2 * w1_0_0_2;
+        a2_1 += v2 * w1_0_1_2;
+        a2_2 += v2 * w1_0_2_2;
+        a2_3 += v2 * w1_0_3_2;
     }
 
     if (x < 126)
     {
         const int base_1_0_3 = y * 384 + (x + 2) * 3;
         const float v0 = input[base_1_0_3];
-        a3_0 += v0 * filterWeights[(n0 + 0) * 27 + 9];
-        a3_1 += v0 * filterWeights[(n0 + 1) * 27 + 9];
-        a3_2 += v0 * filterWeights[(n0 + 2) * 27 + 9];
-        a3_3 += v0 * filterWeights[(n0 + 3) * 27 + 9];
+        a3_0 += v0 * w1_0_0_0;
+        a3_1 += v0 * w1_0_1_0;
+        a3_2 += v0 * w1_0_2_0;
+        a3_3 += v0 * w1_0_3_0;
         const float v1 = input[base_1_0_3 + 1];
-        a3_0 += v1 * filterWeights[(n0 + 0) * 27 + 10];
-        a3_1 += v1 * filterWeights[(n0 + 1) * 27 + 10];
-        a3_2 += v1 * filterWeights[(n0 + 2) * 27 + 10];
-        a3_3 += v1 * filterWeights[(n0 + 3) * 27 + 10];
+        a3_0 += v1 * w1_0_0_1;
+        a3_1 += v1 * w1_0_1_1;
+        a3_2 += v1 * w1_0_2_1;
+        a3_3 += v1 * w1_0_3_1;
         const float v2 = input[base_1_0_3 + 2];
-        a3_0 += v2 * filterWeights[(n0 + 0) * 27 + 11];
-        a3_1 += v2 * filterWeights[(n0 + 1) * 27 + 11];
-        a3_2 += v2 * filterWeights[(n0 + 2) * 27 + 11];
-        a3_3 += v2 * filterWeights[(n0 + 3) * 27 + 11];
+        a3_0 += v2 * w1_0_0_2;
+        a3_1 += v2 * w1_0_1_2;
+        a3_2 += v2 * w1_0_2_2;
+        a3_3 += v2 * w1_0_3_2;
     }
 
     if (x < 125)
     {
         const int base_1_0_4 = y * 384 + (x + 3) * 3;
         const float v0 = input[base_1_0_4];
-        a4_0 += v0 * filterWeights[(n0 + 0) * 27 + 9];
-        a4_1 += v0 * filterWeights[(n0 + 1) * 27 + 9];
-        a4_2 += v0 * filterWeights[(n0 + 2) * 27 + 9];
-        a4_3 += v0 * filterWeights[(n0 + 3) * 27 + 9];
+        a4_0 += v0 * w1_0_0_0;
+        a4_1 += v0 * w1_0_1_0;
+        a4_2 += v0 * w1_0_2_0;
+        a4_3 += v0 * w1_0_3_0;
         const float v1 = input[base_1_0_4 + 1];
-        a4_0 += v1 * filterWeights[(n0 + 0) * 27 + 10];
-        a4_1 += v1 * filterWeights[(n0 + 1) * 27 + 10];
-        a4_2 += v1 * filterWeights[(n0 + 2) * 27 + 10];
-        a4_3 += v1 * filterWeights[(n0 + 3) * 27 + 10];
+        a4_0 += v1 * w1_0_0_1;
+        a4_1 += v1 * w1_0_1_1;
+        a4_2 += v1 * w1_0_2_1;
+        a4_3 += v1 * w1_0_3_1;
         const float v2 = input[base_1_0_4 + 2];
-        a4_0 += v2 * filterWeights[(n0 + 0) * 27 + 11];
-        a4_1 += v2 * filterWeights[(n0 + 1) * 27 + 11];
-        a4_2 += v2 * filterWeights[(n0 + 2) * 27 + 11];
-        a4_3 += v2 * filterWeights[(n0 + 3) * 27 + 11];
+        a4_0 += v2 * w1_0_0_2;
+        a4_1 += v2 * w1_0_1_2;
+        a4_2 += v2 * w1_0_2_2;
+        a4_3 += v2 * w1_0_3_2;
     }
 
     if (x < 124)
     {
         const int base_1_0_5 = y * 384 + (x + 4) * 3;
         const float v0 = input[base_1_0_5];
-        a5_0 += v0 * filterWeights[(n0 + 0) * 27 + 9];
-        a5_1 += v0 * filterWeights[(n0 + 1) * 27 + 9];
-        a5_2 += v0 * filterWeights[(n0 + 2) * 27 + 9];
-        a5_3 += v0 * filterWeights[(n0 + 3) * 27 + 9];
+        a5_0 += v0 * w1_0_0_0;
+        a5_1 += v0 * w1_0_1_0;
+        a5_2 += v0 * w1_0_2_0;
+        a5_3 += v0 * w1_0_3_0;
         const float v1 = input[base_1_0_5 + 1];
-        a5_0 += v1 * filterWeights[(n0 + 0) * 27 + 10];
-        a5_1 += v1 * filterWeights[(n0 + 1) * 27 + 10];
-        a5_2 += v1 * filterWeights[(n0 + 2) * 27 + 10];
-        a5_3 += v1 * filterWeights[(n0 + 3) * 27 + 10];
+        a5_0 += v1 * w1_0_0_1;
+        a5_1 += v1 * w1_0_1_1;
+        a5_2 += v1 * w1_0_2_1;
+        a5_3 += v1 * w1_0_3_1;
         const float v2 = input[base_1_0_5 + 2];
-        a5_0 += v2 * filterWeights[(n0 + 0) * 27 + 11];
-        a5_1 += v2 * filterWeights[(n0 + 1) * 27 + 11];
-        a5_2 += v2 * filterWeights[(n0 + 2) * 27 + 11];
-        a5_3 += v2 * filterWeights[(n0 + 3) * 27 + 11];
+        a5_0 += v2 * w1_0_0_2;
+        a5_1 += v2 * w1_0_1_2;
+        a5_2 += v2 * w1_0_2_2;
+        a5_3 += v2 * w1_0_3_2;
     }
 
     if (x < 123)
     {
         const int base_1_0_6 = y * 384 + (x + 5) * 3;
         const float v0 = input[base_1_0_6];
-        a6_0 += v0 * filterWeights[(n0 + 0) * 27 + 9];
-        a6_1 += v0 * filterWeights[(n0 + 1) * 27 + 9];
-        a6_2 += v0 * filterWeights[(n0 + 2) * 27 + 9];
-        a6_3 += v0 * filterWeights[(n0 + 3) * 27 + 9];
+        a6_0 += v0 * w1_0_0_0;
+        a6_1 += v0 * w1_0_1_0;
+        a6_2 += v0 * w1_0_2_0;
+        a6_3 += v0 * w1_0_3_0;
         const float v1 = input[base_1_0_6 + 1];
-        a6_0 += v1 * filterWeights[(n0 + 0) * 27 + 10];
-        a6_1 += v1 * filterWeights[(n0 + 1) * 27 + 10];
-        a6_2 += v1 * filterWeights[(n0 + 2) * 27 + 10];
-        a6_3 += v1 * filterWeights[(n0 + 3) * 27 + 10];
+        a6_0 += v1 * w1_0_0_1;
+        a6_1 += v1 * w1_0_1_1;
+        a6_2 += v1 * w1_0_2_1;
+        a6_3 += v1 * w1_0_3_1;
         const float v2 = input[base_1_0_6 + 2];
-        a6_0 += v2 * filterWeights[(n0 + 0) * 27 + 11];
-        a6_1 += v2 * filterWeights[(n0 + 1) * 27 + 11];
-        a6_2 += v2 * filterWeights[(n0 + 2) * 27 + 11];
-        a6_3 += v2 * filterWeights[(n0 + 3) * 27 + 11];
+        a6_0 += v2 * w1_0_0_2;
+        a6_1 += v2 * w1_0_1_2;
+        a6_2 += v2 * w1_0_2_2;
+        a6_3 += v2 * w1_0_3_2;
     }
 
     if (x < 122)
     {
         const int base_1_0_7 = y * 384 + (x + 6) * 3;
         const float v0 = input[base_1_0_7];
-        a7_0 += v0 * filterWeights[(n0 + 0) * 27 + 9];
-        a7_1 += v0 * filterWeights[(n0 + 1) * 27 + 9];
-        a7_2 += v0 * filterWeights[(n0 + 2) * 27 + 9];
-        a7_3 += v0 * filterWeights[(n0 + 3) * 27 + 9];
+        a7_0 += v0 * w1_0_0_0;
+        a7_1 += v0 * w1_0_1_0;
+        a7_2 += v0 * w1_0_2_0;
+        a7_3 += v0 * w1_0_3_0;
         const float v1 = input[base_1_0_7 + 1];
-        a7_0 += v1 * filterWeights[(n0 + 0) * 27 + 10];
-        a7_1 += v1 * filterWeights[(n0 + 1) * 27 + 10];
-        a7_2 += v1 * filterWeights[(n0 + 2) * 27 + 10];
-        a7_3 += v1 * filterWeights[(n0 + 3) * 27 + 10];
+        a7_0 += v1 * w1_0_0_1;
+        a7_1 += v1 * w1_0_1_1;
+        a7_2 += v1 * w1_0_2_1;
+        a7_3 += v1 * w1_0_3_1;
         const float v2 = input[base_1_0_7 + 2];
-        a7_0 += v2 * filterWeights[(n0 + 0) * 27 + 11];
-        a7_1 += v2 * filterWeights[(n0 + 1) * 27 + 11];
-        a7_2 += v2 * filterWeights[(n0 + 2) * 27 + 11];
-        a7_3 += v2 * filterWeights[(n0 + 3) * 27 + 11];
+        a7_0 += v2 * w1_0_0_2;
+        a7_1 += v2 * w1_0_1_2;
+        a7_2 += v2 * w1_0_2_2;
+        a7_3 += v2 * w1_0_3_2;
     }
 
     // tap (1, 1)
+    const float w1_1_0_0 = filterWeights[(n0 + 0) * 27 + 12];
+    const float w1_1_0_1 = filterWeights[(n0 + 0) * 27 + 13];
+    const float w1_1_0_2 = filterWeights[(n0 + 0) * 27 + 14];
+    const float w1_1_1_0 = filterWeights[(n0 + 1) * 27 + 12];
+    const float w1_1_1_1 = filterWeights[(n0 + 1) * 27 + 13];
+    const float w1_1_1_2 = filterWeights[(n0 + 1) * 27 + 14];
+    const float w1_1_2_0 = filterWeights[(n0 + 2) * 27 + 12];
+    const float w1_1_2_1 = filterWeights[(n0 + 2) * 27 + 13];
+    const float w1_1_2_2 = filterWeights[(n0 + 2) * 27 + 14];
+    const float w1_1_3_0 = filterWeights[(n0 + 3) * 27 + 12];
+    const float w1_1_3_1 = filterWeights[(n0 + 3) * 27 + 13];
+    const float w1_1_3_2 = filterWeights[(n0 + 3) * 27 + 14];
+
     {
         const int base_1_1_0 = y * 384 + x * 3;
         const float v0 = input[base_1_1_0];
-        a0_0 += v0 * filterWeights[(n0 + 0) * 27 + 12];
-        a0_1 += v0 * filterWeights[(n0 + 1) * 27 + 12];
-        a0_2 += v0 * filterWeights[(n0 + 2) * 27 + 12];
-        a0_3 += v0 * filterWeights[(n0 + 3) * 27 + 12];
+        a0_0 += v0 * w1_1_0_0;
+        a0_1 += v0 * w1_1_1_0;
+        a0_2 += v0 * w1_1_2_0;
+        a0_3 += v0 * w1_1_3_0;
         const float v1 = input[base_1_1_0 + 1];
-        a0_0 += v1 * filterWeights[(n0 + 0) * 27 + 13];
-        a0_1 += v1 * filterWeights[(n0 + 1) * 27 + 13];
-        a0_2 += v1 * filterWeights[(n0 + 2) * 27 + 13];
-        a0_3 += v1 * filterWeights[(n0 + 3) * 27 + 13];
+        a0_0 += v1 * w1_1_0_1;
+        a0_1 += v1 * w1_1_1_1;
+        a0_2 += v1 * w1_1_2_1;
+        a0_3 += v1 * w1_1_3_1;
         const float v2 = input[base_1_1_0 + 2];
-        a0_0 += v2 * filterWeights[(n0 + 0) * 27 + 14];
-        a0_1 += v2 * filterWeights[(n0 + 1) * 27 + 14];
-        a0_2 += v2 * filterWeights[(n0 + 2) * 27 + 14];
-        a0_3 += v2 * filterWeights[(n0 + 3) * 27 + 14];
+        a0_0 += v2 * w1_1_0_2;
+        a0_1 += v2 * w1_1_1_2;
+        a0_2 += v2 * w1_1_2_2;
+        a0_3 += v2 * w1_1_3_2;
     }
 
     if (x < 127)
     {
         const int base_1_1_1 = y * 384 + (x + 1) * 3;
         const float v0 = input[base_1_1_1];
-        a1_0 += v0 * filterWeights[(n0 + 0) * 27 + 12];
-        a1_1 += v0 * filterWeights[(n0 + 1) * 27 + 12];
-        a1_2 += v0 * filterWeights[(n0 + 2) * 27 + 12];
-        a1_3 += v0 * filterWeights[(n0 + 3) * 27 + 12];
+        a1_0 += v0 * w1_1_0_0;
+        a1_1 += v0 * w1_1_1_0;
+        a1_2 += v0 * w1_1_2_0;
+        a1_3 += v0 * w1_1_3_0;
         const float v1 = input[base_1_1_1 + 1];
-        a1_0 += v1 * filterWeights[(n0 + 0) * 27 + 13];
-        a1_1 += v1 * filterWeights[(n0 + 1) * 27 + 13];
-        a1_2 += v1 * filterWeights[(n0 + 2) * 27 + 13];
-        a1_3 += v1 * filterWeights[(n0 + 3) * 27 + 13];
+        a1_0 += v1 * w1_1_0_1;
+        a1_1 += v1 * w1_1_1_1;
+        a1_2 += v1 * w1_1_2_1;
+        a1_3 += v1 * w1_1_3_1;
         const float v2 = input[base_1_1_1 + 2];
-        a1_0 += v2 * filterWeights[(n0 + 0) * 27 + 14];
-        a1_1 += v2 * filterWeights[(n0 + 1) * 27 + 14];
-        a1_2 += v2 * filterWeights[(n0 + 2) * 27 + 14];
-        a1_3 += v2 * filterWeights[(n0 + 3) * 27 + 14];
+        a1_0 += v2 * w1_1_0_2;
+        a1_1 += v2 * w1_1_1_2;
+        a1_2 += v2 * w1_1_2_2;
+        a1_3 += v2 * w1_1_3_2;
     }
 
     if (x < 126)
     {
         const int base_1_1_2 = y * 384 + (x + 2) * 3;
         const float v0 = input[base_1_1_2];
-        a2_0 += v0 * filterWeights[(n0 + 0) * 27 + 12];
-        a2_1 += v0 * filterWeights[(n0 + 1) * 27 + 12];
-        a2_2 += v0 * filterWeights[(n0 + 2) * 27 + 12];
-        a2_3 += v0 * filterWeights[(n0 + 3) * 27 + 12];
+        a2_0 += v0 * w1_1_0_0;
+        a2_1 += v0 * w1_1_1_0;
+        a2_2 += v0 * w1_1_2_0;
+        a2_3 += v0 * w1_1_3_0;
         const float v1 = input[base_1_1_2 + 1];
-        a2_0 += v1 * filterWeights[(n0 + 0) * 27 + 13];
-        a2_1 += v1 * filterWeights[(n0 + 1) * 27 + 13];
-        a2_2 += v1 * filterWeights[(n0 + 2) * 27 + 13];
-        a2_3 += v1 * filterWeights[(n0 + 3) * 27 + 13];
+        a2_0 += v1 * w1_1_0_1;
+        a2_1 += v1 * w1_1_1_1;
+        a2_2 += v1 * w1_1_2_1;
+        a2_3 += v1 * w1_1_3_1;
         const float v2 = input[base_1_1_2 + 2];
-        a2_0 += v2 * filterWeights[(n0 + 0) * 27 + 14];
-        a2_1 += v2 * filterWeights[(n0 + 1) * 27 + 14];
-        a2_2 += v2 * filterWeights[(n0 + 2) * 27 + 14];
-        a2_3 += v2 * filterWeights[(n0 + 3) * 27 + 14];
+        a2_0 += v2 * w1_1_0_2;
+        a2_1 += v2 * w1_1_1_2;
+        a2_2 += v2 * w1_1_2_2;
+        a2_3 += v2 * w1_1_3_2;
     }
 
     if (x < 125)
     {
         const int base_1_1_3 = y * 384 + (x + 3) * 3;
         const float v0 = input[base_1_1_3];
-        a3_0 += v0 * filterWeights[(n0 + 0) * 27 + 12];
-        a3_1 += v0 * filterWeights[(n0 + 1) * 27 + 12];
-        a3_2 += v0 * filterWeights[(n0 + 2) * 27 + 12];
-        a3_3 += v0 * filterWeights[(n0 + 3) * 27 + 12];
+        a3_0 += v0 * w1_1_0_0;
+        a3_1 += v0 * w1_1_1_0;
+        a3_2 += v0 * w1_1_2_0;
+        a3_3 += v0 * w1_1_3_0;
         const float v1 = input[base_1_1_3 + 1];
-        a3_0 += v1 * filterWeights[(n0 + 0) * 27 + 13];
-        a3_1 += v1 * filterWeights[(n0 + 1) * 27 + 13];
-        a3_2 += v1 * filterWeights[(n0 + 2) * 27 + 13];
-        a3_3 += v1 * filterWeights[(n0 + 3) * 27 + 13];
+        a3_0 += v1 * w1_1_0_1;
+        a3_1 += v1 * w1_1_1_1;
+        a3_2 += v1 * w1_1_2_1;
+        a3_3 += v1 * w1_1_3_1;
         const float v2 = input[base_1_1_3 + 2];
-        a3_0 += v2 * filterWeights[(n0 + 0) * 27 + 14];
-        a3_1 += v2 * filterWeights[(n0 + 1) * 27 + 14];
-        a3_2 += v2 * filterWeights[(n0 + 2) * 27 + 14];
-        a3_3 += v2 * filterWeights[(n0 + 3) * 27 + 14];
+        a3_0 += v2 * w1_1_0_2;
+        a3_1 += v2 * w1_1_1_2;
+        a3_2 += v2 * w1_1_2_2;
+        a3_3 += v2 * w1_1_3_2;
     }
 
     if (x < 124)
     {
         const int base_1_1_4 = y * 384 + (x + 4) * 3;
         const float v0 = input[base_1_1_4];
-        a4_0 += v0 * filterWeights[(n0 + 0) * 27 + 12];
-        a4_1 += v0 * filterWeights[(n0 + 1) * 27 + 12];
-        a4_2 += v0 * filterWeights[(n0 + 2) * 27 + 12];
-        a4_3 += v0 * filterWeights[(n0 + 3) * 27 + 12];
+        a4_0 += v0 * w1_1_0_0;
+        a4_1 += v0 * w1_1_1_0;
+        a4_2 += v0 * w1_1_2_0;
+        a4_3 += v0 * w1_1_3_0;
         const float v1 = input[base_1_1_4 + 1];
-        a4_0 += v1 * filterWeights[(n0 + 0) * 27 + 13];
-        a4_1 += v1 * filterWeights[(n0 + 1) * 27 + 13];
-        a4_2 += v1 * filterWeights[(n0 + 2) * 27 + 13];
-        a4_3 += v1 * filterWeights[(n0 + 3) * 27 + 13];
+        a4_0 += v1 * w1_1_0_1;
+        a4_1 += v1 * w1_1_1_1;
+        a4_2 += v1 * w1_1_2_1;
+        a4_3 += v1 * w1_1_3_1;
         const float v2 = input[base_1_1_4 + 2];
-        a4_0 += v2 * filterWeights[(n0 + 0) * 27 + 14];
-        a4_1 += v2 * filterWeights[(n0 + 1) * 27 + 14];
-        a4_2 += v2 * filterWeights[(n0 + 2) * 27 + 14];
-        a4_3 += v2 * filterWeights[(n0 + 3) * 27 + 14];
+        a4_0 += v2 * w1_1_0_2;
+        a4_1 += v2 * w1_1_1_2;
+        a4_2 += v2 * w1_1_2_2;
+        a4_3 += v2 * w1_1_3_2;
     }
 
     if (x < 123)
     {
         const int base_1_1_5 = y * 384 + (x + 5) * 3;
         const float v0 = input[base_1_1_5];
-        a5_0 += v0 * filterWeights[(n0 + 0) * 27 + 12];
-        a5_1 += v0 * filterWeights[(n0 + 1) * 27 + 12];
-        a5_2 += v0 * filterWeights[(n0 + 2) * 27 + 12];
-        a5_3 += v0 * filterWeights[(n0 + 3) * 27 + 12];
+        a5_0 += v0 * w1_1_0_0;
+        a5_1 += v0 * w1_1_1_0;
+        a5_2 += v0 * w1_1_2_0;
+        a5_3 += v0 * w1_1_3_0;
         const float v1 = input[base_1_1_5 + 1];
-        a5_0 += v1 * filterWeights[(n0 + 0) * 27 + 13];
-        a5_1 += v1 * filterWeights[(n0 + 1) * 27 + 13];
-        a5_2 += v1 * filterWeights[(n0 + 2) * 27 + 13];
-        a5_3 += v1 * filterWeights[(n0 + 3) * 27 + 13];
+        a5_0 += v1 * w1_1_0_1;
+        a5_1 += v1 * w1_1_1_1;
+        a5_2 += v1 * w1_1_2_1;
+        a5_3 += v1 * w1_1_3_1;
         const float v2 = input[base_1_1_5 + 2];
-        a5_0 += v2 * filterWeights[(n0 + 0) * 27 + 14];
-        a5_1 += v2 * filterWeights[(n0 + 1) * 27 + 14];
-        a5_2 += v2 * filterWeights[(n0 + 2) * 27 + 14];
-        a5_3 += v2 * filterWeights[(n0 + 3) * 27 + 14];
+        a5_0 += v2 * w1_1_0_2;
+        a5_1 += v2 * w1_1_1_2;
+        a5_2 += v2 * w1_1_2_2;
+        a5_3 += v2 * w1_1_3_2;
     }
 
     if (x < 122)
     {
         const int base_1_1_6 = y * 384 + (x + 6) * 3;
         const float v0 = input[base_1_1_6];
-        a6_0 += v0 * filterWeights[(n0 + 0) * 27 + 12];
-        a6_1 += v0 * filterWeights[(n0 + 1) * 27 + 12];
-        a6_2 += v0 * filterWeights[(n0 + 2) * 27 + 12];
-        a6_3 += v0 * filterWeights[(n0 + 3) * 27 + 12];
+        a6_0 += v0 * w1_1_0_0;
+        a6_1 += v0 * w1_1_1_0;
+        a6_2 += v0 * w1_1_2_0;
+        a6_3 += v0 * w1_1_3_0;
         const float v1 = input[base_1_1_6 + 1];
-        a6_0 += v1 * filterWeights[(n0 + 0) * 27 + 13];
-        a6_1 += v1 * filterWeights[(n0 + 1) * 27 + 13];
-        a6_2 += v1 * filterWeights[(n0 + 2) * 27 + 13];
-        a6_3 += v1 * filterWeights[(n0 + 3) * 27 + 13];
+        a6_0 += v1 * w1_1_0_1;
+        a6_1 += v1 * w1_1_1_1;
+        a6_2 += v1 * w1_1_2_1;
+        a6_3 += v1 * w1_1_3_1;
         const float v2 = input[base_1_1_6 + 2];
-        a6_0 += v2 * filterWeights[(n0 + 0) * 27 + 14];
-        a6_1 += v2 * filterWeights[(n0 + 1) * 27 + 14];
-        a6_2 += v2 * filterWeights[(n0 + 2) * 27 + 14];
-        a6_3 += v2 * filterWeights[(n0 + 3) * 27 + 14];
+        a6_0 += v2 * w1_1_0_2;
+        a6_1 += v2 * w1_1_1_2;
+        a6_2 += v2 * w1_1_2_2;
+        a6_3 += v2 * w1_1_3_2;
     }
 
     if (x < 121)
     {
         const int base_1_1_7 = y * 384 + (x + 7) * 3;
         const float v0 = input[base_1_1_7];
-        a7_0 += v0 * filterWeights[(n0 + 0) * 27 + 12];
-        a7_1 += v0 * filterWeights[(n0 + 1) * 27 + 12];
-        a7_2 += v0 * filterWeights[(n0 + 2) * 27 + 12];
-        a7_3 += v0 * filterWeights[(n0 + 3) * 27 + 12];
+        a7_0 += v0 * w1_1_0_0;
+        a7_1 += v0 * w1_1_1_0;
+        a7_2 += v0 * w1_1_2_0;
+        a7_3 += v0 * w1_1_3_0;
         const float v1 = input[base_1_1_7 + 1];
-        a7_0 += v1 * filterWeights[(n0 + 0) * 27 + 13];
-        a7_1 += v1 * filterWeights[(n0 + 1) * 27 + 13];
-        a7_2 += v1 * filterWeights[(n0 + 2) * 27 + 13];
-        a7_3 += v1 * filterWeights[(n0 + 3) * 27 + 13];
+        a7_0 += v1 * w1_1_0_1;
+        a7_1 += v1 * w1_1_1_1;
+        a7_2 += v1 * w1_1_2_1;
+        a7_3 += v1 * w1_1_3_1;
         const float v2 = input[base_1_1_7 + 2];
-        a7_0 += v2 * filterWeights[(n0 + 0) * 27 + 14];
-        a7_1 += v2 * filterWeights[(n0 + 1) * 27 + 14];
-        a7_2 += v2 * filterWeights[(n0 + 2) * 27 + 14];
-        a7_3 += v2 * filterWeights[(n0 + 3) * 27 + 14];
+        a7_0 += v2 * w1_1_0_2;
+        a7_1 += v2 * w1_1_1_2;
+        a7_2 += v2 * w1_1_2_2;
+        a7_3 += v2 * w1_1_3_2;
     }
 
     // tap (1, 2)
+    const float w1_2_0_0 = filterWeights[(n0 + 0) * 27 + 15];
+    const float w1_2_0_1 = filterWeights[(n0 + 0) * 27 + 16];
+    const float w1_2_0_2 = filterWeights[(n0 + 0) * 27 + 17];
+    const float w1_2_1_0 = filterWeights[(n0 + 1) * 27 + 15];
+    const float w1_2_1_1 = filterWeights[(n0 + 1) * 27 + 16];
+    const float w1_2_1_2 = filterWeights[(n0 + 1) * 27 + 17];
+    const float w1_2_2_0 = filterWeights[(n0 + 2) * 27 + 15];
+    const float w1_2_2_1 = filterWeights[(n0 + 2) * 27 + 16];
+    const float w1_2_2_2 = filterWeights[(n0 + 2) * 27 + 17];
+    const float w1_2_3_0 = filterWeights[(n0 + 3) * 27 + 15];
+    const float w1_2_3_1 = filterWeights[(n0 + 3) * 27 + 16];
+    const float w1_2_3_2 = filterWeights[(n0 + 3) * 27 + 17];
+
     if (x < 127)
     {
         const int base_1_2_0 = y * 384 + (x + 1) * 3;
         const float v0 = input[base_1_2_0];
-        a0_0 += v0 * filterWeights[(n0 + 0) * 27 + 15];
-        a0_1 += v0 * filterWeights[(n0 + 1) * 27 + 15];
-        a0_2 += v0 * filterWeights[(n0 + 2) * 27 + 15];
-        a0_3 += v0 * filterWeights[(n0 + 3) * 27 + 15];
+        a0_0 += v0 * w1_2_0_0;
+        a0_1 += v0 * w1_2_1_0;
+        a0_2 += v0 * w1_2_2_0;
+        a0_3 += v0 * w1_2_3_0;
         const float v1 = input[base_1_2_0 + 1];
-        a0_0 += v1 * filterWeights[(n0 + 0) * 27 + 16];
-        a0_1 += v1 * filterWeights[(n0 + 1) * 27 + 16];
-        a0_2 += v1 * filterWeights[(n0 + 2) * 27 + 16];
-        a0_3 += v1 * filterWeights[(n0 + 3) * 27 + 16];
+        a0_0 += v1 * w1_2_0_1;
+        a0_1 += v1 * w1_2_1_1;
+        a0_2 += v1 * w1_2_2_1;
+        a0_3 += v1 * w1_2_3_1;
         const float v2 = input[base_1_2_0 + 2];
-        a0_0 += v2 * filterWeights[(n0 + 0) * 27 + 17];
-        a0_1 += v2 * filterWeights[(n0 + 1) * 27 + 17];
-        a0_2 += v2 * filterWeights[(n0 + 2) * 27 + 17];
-        a0_3 += v2 * filterWeights[(n0 + 3) * 27 + 17];
+        a0_0 += v2 * w1_2_0_2;
+        a0_1 += v2 * w1_2_1_2;
+        a0_2 += v2 * w1_2_2_2;
+        a0_3 += v2 * w1_2_3_2;
     }
 
     if (x < 126)
     {
         const int base_1_2_1 = y * 384 + (x + 2) * 3;
         const float v0 = input[base_1_2_1];
-        a1_0 += v0 * filterWeights[(n0 + 0) * 27 + 15];
-        a1_1 += v0 * filterWeights[(n0 + 1) * 27 + 15];
-        a1_2 += v0 * filterWeights[(n0 + 2) * 27 + 15];
-        a1_3 += v0 * filterWeights[(n0 + 3) * 27 + 15];
+        a1_0 += v0 * w1_2_0_0;
+        a1_1 += v0 * w1_2_1_0;
+        a1_2 += v0 * w1_2_2_0;
+        a1_3 += v0 * w1_2_3_0;
         const float v1 = input[base_1_2_1 + 1];
-        a1_0 += v1 * filterWeights[(n0 + 0) * 27 + 16];
-        a1_1 += v1 * filterWeights[(n0 + 1) * 27 + 16];
-        a1_2 += v1 * filterWeights[(n0 + 2) * 27 + 16];
-        a1_3 += v1 * filterWeights[(n0 + 3) * 27 + 16];
+        a1_0 += v1 * w1_2_0_1;
+        a1_1 += v1 * w1_2_1_1;
+        a1_2 += v1 * w1_2_2_1;
+        a1_3 += v1 * w1_2_3_1;
         const float v2 = input[base_1_2_1 + 2];
-        a1_0 += v2 * filterWeights[(n0 + 0) * 27 + 17];
-        a1_1 += v2 * filterWeights[(n0 + 1) * 27 + 17];
-        a1_2 += v2 * filterWeights[(n0 + 2) * 27 + 17];
-        a1_3 += v2 * filterWeights[(n0 + 3) * 27 + 17];
+        a1_0 += v2 * w1_2_0_2;
+        a1_1 += v2 * w1_2_1_2;
+        a1_2 += v2 * w1_2_2_2;
+        a1_3 += v2 * w1_2_3_2;
     }
 
     if (x < 125)
     {
         const int base_1_2_2 = y * 384 + (x + 3) * 3;
         const float v0 = input[base_1_2_2];
-        a2_0 += v0 * filterWeights[(n0 + 0) * 27 + 15];
-        a2_1 += v0 * filterWeights[(n0 + 1) * 27 + 15];
-        a2_2 += v0 * filterWeights[(n0 + 2) * 27 + 15];
-        a2_3 += v0 * filterWeights[(n0 + 3) * 27 + 15];
+        a2_0 += v0 * w1_2_0_0;
+        a2_1 += v0 * w1_2_1_0;
+        a2_2 += v0 * w1_2_2_0;
+        a2_3 += v0 * w1_2_3_0;
         const float v1 = input[base_1_2_2 + 1];
-        a2_0 += v1 * filterWeights[(n0 + 0) * 27 + 16];
-        a2_1 += v1 * filterWeights[(n0 + 1) * 27 + 16];
-        a2_2 += v1 * filterWeights[(n0 + 2) * 27 + 16];
-        a2_3 += v1 * filterWeights[(n0 + 3) * 27 + 16];
+        a2_0 += v1 * w1_2_0_1;
+        a2_1 += v1 * w1_2_1_1;
+        a2_2 += v1 * w1_2_2_1;
+        a2_3 += v1 * w1_2_3_1;
         const float v2 = input[base_1_2_2 + 2];
-        a2_0 += v2 * filterWeights[(n0 + 0) * 27 + 17];
-        a2_1 += v2 * filterWeights[(n0 + 1) * 27 + 17];
-        a2_2 += v2 * filterWeights[(n0 + 2) * 27 + 17];
-        a2_3 += v2 * filterWeights[(n0 + 3) * 27 + 17];
+        a2_0 += v2 * w1_2_0_2;
+        a2_1 += v2 * w1_2_1_2;
+        a2_2 += v2 * w1_2_2_2;
+        a2_3 += v2 * w1_2_3_2;
     }
 
     if (x < 124)
     {
         const int base_1_2_3 = y * 384 + (x + 4) * 3;
         const float v0 = input[base_1_2_3];
-        a3_0 += v0 * filterWeights[(n0 + 0) * 27 + 15];
-        a3_1 += v0 * filterWeights[(n0 + 1) * 27 + 15];
-        a3_2 += v0 * filterWeights[(n0 + 2) * 27 + 15];
-        a3_3 += v0 * filterWeights[(n0 + 3) * 27 + 15];
+        a3_0 += v0 * w1_2_0_0;
+        a3_1 += v0 * w1_2_1_0;
+        a3_2 += v0 * w1_2_2_0;
+        a3_3 += v0 * w1_2_3_0;
         const float v1 = input[base_1_2_3 + 1];
-        a3_0 += v1 * filterWeights[(n0 + 0) * 27 + 16];
-        a3_1 += v1 * filterWeights[(n0 + 1) * 27 + 16];
-        a3_2 += v1 * filterWeights[(n0 + 2) * 27 + 16];
-        a3_3 += v1 * filterWeights[(n0 + 3) * 27 + 16];
+        a3_0 += v1 * w1_2_0_1;
+        a3_1 += v1 * w1_2_1_1;
+        a3_2 += v1 * w1_2_2_1;
+        a3_3 += v1 * w1_2_3_1;
         const float v2 = input[base_1_2_3 + 2];
-        a3_0 += v2 * filterWeights[(n0 + 0) * 27 + 17];
-        a3_1 += v2 * filterWeights[(n0 + 1) * 27 + 17];
-        a3_2 += v2 * filterWeights[(n0 + 2) * 27 + 17];
-        a3_3 += v2 * filterWeights[(n0 + 3) * 27 + 17];
+        a3_0 += v2 * w1_2_0_2;
+        a3_1 += v2 * w1_2_1_2;
+        a3_2 += v2 * w1_2_2_2;
+        a3_3 += v2 * w1_2_3_2;
     }
 
     if (x < 123)
     {
         const int base_1_2_4 = y * 384 + (x + 5) * 3;
         const float v0 = input[base_1_2_4];
-        a4_0 += v0 * filterWeights[(n0 + 0) * 27 + 15];
-        a4_1 += v0 * filterWeights[(n0 + 1) * 27 + 15];
-        a4_2 += v0 * filterWeights[(n0 + 2) * 27 + 15];
-        a4_3 += v0 * filterWeights[(n0 + 3) * 27 + 15];
+        a4_0 += v0 * w1_2_0_0;
+        a4_1 += v0 * w1_2_1_0;
+        a4_2 += v0 * w1_2_2_0;
+        a4_3 += v0 * w1_2_3_0;
         const float v1 = input[base_1_2_4 + 1];
-        a4_0 += v1 * filterWeights[(n0 + 0) * 27 + 16];
-        a4_1 += v1 * filterWeights[(n0 + 1) * 27 + 16];
-        a4_2 += v1 * filterWeights[(n0 + 2) * 27 + 16];
-        a4_3 += v1 * filterWeights[(n0 + 3) * 27 + 16];
+        a4_0 += v1 * w1_2_0_1;
+        a4_1 += v1 * w1_2_1_1;
+        a4_2 += v1 * w1_2_2_1;
+        a4_3 += v1 * w1_2_3_1;
         const float v2 = input[base_1_2_4 + 2];
-        a4_0 += v2 * filterWeights[(n0 + 0) * 27 + 17];
-        a4_1 += v2 * filterWeights[(n0 + 1) * 27 + 17];
-        a4_2 += v2 * filterWeights[(n0 + 2) * 27 + 17];
-        a4_3 += v2 * filterWeights[(n0 + 3) * 27 + 17];
+        a4_0 += v2 * w1_2_0_2;
+        a4_1 += v2 * w1_2_1_2;
+        a4_2 += v2 * w1_2_2_2;
+        a4_3 += v2 * w1_2_3_2;
     }
 
     if (x < 122)
     {
         const int base_1_2_5 = y * 384 + (x + 6) * 3;
         const float v0 = input[base_1_2_5];
-        a5_0 += v0 * filterWeights[(n0 + 0) * 27 + 15];
-        a5_1 += v0 * filterWeights[(n0 + 1) * 27 + 15];
-        a5_2 += v0 * filterWeights[(n0 + 2) * 27 + 15];
-        a5_3 += v0 * filterWeights[(n0 + 3) * 27 + 15];
+        a5_0 += v0 * w1_2_0_0;
+        a5_1 += v0 * w1_2_1_0;
+        a5_2 += v0 * w1_2_2_0;
+        a5_3 += v0 * w1_2_3_0;
         const float v1 = input[base_1_2_5 + 1];
-        a5_0 += v1 * filterWeights[(n0 + 0) * 27 + 16];
-        a5_1 += v1 * filterWeights[(n0 + 1) * 27 + 16];
-        a5_2 += v1 * filterWeights[(n0 + 2) * 27 + 16];
-        a5_3 += v1 * filterWeights[(n0 + 3) * 27 + 16];
+        a5_0 += v1 * w1_2_0_1;
+        a5_1 += v1 * w1_2_1_1;
+        a5_2 += v1 * w1_2_2_1;
+        a5_3 += v1 * w1_2_3_1;
         const float v2 = input[base_1_2_5 + 2];
-        a5_0 += v2 * filterWeights[(n0 + 0) * 27 + 17];
-        a5_1 += v2 * filterWeights[(n0 + 1) * 27 + 17];
-        a5_2 += v2 * filterWeights[(n0 + 2) * 27 + 17];
-        a5_3 += v2 * filterWeights[(n0 + 3) * 27 + 17];
+        a5_0 += v2 * w1_2_0_2;
+        a5_1 += v2 * w1_2_1_2;
+        a5_2 += v2 * w1_2_2_2;
+        a5_3 += v2 * w1_2_3_2;
     }
 
     if (x < 121)
     {
         const int base_1_2_6 = y * 384 + (x + 7) * 3;
         const float v0 = input[base_1_2_6];
-        a6_0 += v0 * filterWeights[(n0 + 0) * 27 + 15];
-        a6_1 += v0 * filterWeights[(n0 + 1) * 27 + 15];
-        a6_2 += v0 * filterWeights[(n0 + 2) * 27 + 15];
-        a6_3 += v0 * filterWeights[(n0 + 3) * 27 + 15];
+        a6_0 += v0 * w1_2_0_0;
+        a6_1 += v0 * w1_2_1_0;
+        a6_2 += v0 * w1_2_2_0;
+        a6_3 += v0 * w1_2_3_0;
         const float v1 = input[base_1_2_6 + 1];
-        a6_0 += v1 * filterWeights[(n0 + 0) * 27 + 16];
-        a6_1 += v1 * filterWeights[(n0 + 1) * 27 + 16];
-        a6_2 += v1 * filterWeights[(n0 + 2) * 27 + 16];
-        a6_3 += v1 * filterWeights[(n0 + 3) * 27 + 16];
+        a6_0 += v1 * w1_2_0_1;
+        a6_1 += v1 * w1_2_1_1;
+        a6_2 += v1 * w1_2_2_1;
+        a6_3 += v1 * w1_2_3_1;
         const float v2 = input[base_1_2_6 + 2];
-        a6_0 += v2 * filterWeights[(n0 + 0) * 27 + 17];
-        a6_1 += v2 * filterWeights[(n0 + 1) * 27 + 17];
-        a6_2 += v2 * filterWeights[(n0 + 2) * 27 + 17];
-        a6_3 += v2 * filterWeights[(n0 + 3) * 27 + 17];
+        a6_0 += v2 * w1_2_0_2;
+        a6_1 += v2 * w1_2_1_2;
+        a6_2 += v2 * w1_2_2_2;
+        a6_3 += v2 * w1_2_3_2;
     }
 
     if (x < 120)
     {
         const int base_1_2_7 = y * 384 + (x + 8) * 3;
         const float v0 = input[base_1_2_7];
-        a7_0 += v0 * filterWeights[(n0 + 0) * 27 + 15];
-        a7_1 += v0 * filterWeights[(n0 + 1) * 27 + 15];
-        a7_2 += v0 * filterWeights[(n0 + 2) * 27 + 15];
-        a7_3 += v0 * filterWeights[(n0 + 3) * 27 + 15];
+        a7_0 += v0 * w1_2_0_0;
+        a7_1 += v0 * w1_2_1_0;
+        a7_2 += v0 * w1_2_2_0;
+        a7_3 += v0 * w1_2_3_0;
         const float v1 = input[base_1_2_7 + 1];
-        a7_0 += v1 * filterWeights[(n0 + 0) * 27 + 16];
-        a7_1 += v1 * filterWeights[(n0 + 1) * 27 + 16];
-        a7_2 += v1 * filterWeights[(n0 + 2) * 27 + 16];
-        a7_3 += v1 * filterWeights[(n0 + 3) * 27 + 16];
+        a7_0 += v1 * w1_2_0_1;
+        a7_1 += v1 * w1_2_1_1;
+        a7_2 += v1 * w1_2_2_1;
+        a7_3 += v1 * w1_2_3_1;
         const float v2 = input[base_1_2_7 + 2];
-        a7_0 += v2 * filterWeights[(n0 + 0) * 27 + 17];
-        a7_1 += v2 * filterWeights[(n0 + 1) * 27 + 17];
-        a7_2 += v2 * filterWeights[(n0 + 2) * 27 + 17];
-        a7_3 += v2 * filterWeights[(n0 + 3) * 27 + 17];
+        a7_0 += v2 * w1_2_0_2;
+        a7_1 += v2 * w1_2_1_2;
+        a7_2 += v2 * w1_2_2_2;
+        a7_3 += v2 * w1_2_3_2;
     }
 
     if (y < 127)
     {
         // tap (2, 0)
+        const float w2_0_0_0 = filterWeights[(n0 + 0) * 27 + 18];
+        const float w2_0_0_1 = filterWeights[(n0 + 0) * 27 + 19];
+        const float w2_0_0_2 = filterWeights[(n0 + 0) * 27 + 20];
+        const float w2_0_1_0 = filterWeights[(n0 + 1) * 27 + 18];
+        const float w2_0_1_1 = filterWeights[(n0 + 1) * 27 + 19];
+        const float w2_0_1_2 = filterWeights[(n0 + 1) * 27 + 20];
+        const float w2_0_2_0 = filterWeights[(n0 + 2) * 27 + 18];
+        const float w2_0_2_1 = filterWeights[(n0 + 2) * 27 + 19];
+        const float w2_0_2_2 = filterWeights[(n0 + 2) * 27 + 20];
+        const float w2_0_3_0 = filterWeights[(n0 + 3) * 27 + 18];
+        const float w2_0_3_1 = filterWeights[(n0 + 3) * 27 + 19];
+        const float w2_0_3_2 = filterWeights[(n0 + 3) * 27 + 20];
+
         if (x >= 1)
         {
             const int base_2_0_0 = (y + 1) * 384 + (x - 1) * 3;
             const float v0 = input[base_2_0_0];
-            a0_0 += v0 * filterWeights[(n0 + 0) * 27 + 18];
-            a0_1 += v0 * filterWeights[(n0 + 1) * 27 + 18];
-            a0_2 += v0 * filterWeights[(n0 + 2) * 27 + 18];
-            a0_3 += v0 * filterWeights[(n0 + 3) * 27 + 18];
+            a0_0 += v0 * w2_0_0_0;
+            a0_1 += v0 * w2_0_1_0;
+            a0_2 += v0 * w2_0_2_0;
+            a0_3 += v0 * w2_0_3_0;
             const float v1 = input[base_2_0_0 + 1];
-            a0_0 += v1 * filterWeights[(n0 + 0) * 27 + 19];
-            a0_1 += v1 * filterWeights[(n0 + 1) * 27 + 19];
-            a0_2 += v1 * filterWeights[(n0 + 2) * 27 + 19];
-            a0_3 += v1 * filterWeights[(n0 + 3) * 27 + 19];
+            a0_0 += v1 * w2_0_0_1;
+            a0_1 += v1 * w2_0_1_1;
+            a0_2 += v1 * w2_0_2_1;
+            a0_3 += v1 * w2_0_3_1;
             const float v2 = input[base_2_0_0 + 2];
-            a0_0 += v2 * filterWeights[(n0 + 0) * 27 + 20];
-            a0_1 += v2 * filterWeights[(n0 + 1) * 27 + 20];
-            a0_2 += v2 * filterWeights[(n0 + 2) * 27 + 20];
-            a0_3 += v2 * filterWeights[(n0 + 3) * 27 + 20];
+            a0_0 += v2 * w2_0_0_2;
+            a0_1 += v2 * w2_0_1_2;
+            a0_2 += v2 * w2_0_2_2;
+            a0_3 += v2 * w2_0_3_2;
         }
 
         {
             const int base_2_0_1 = (y + 1) * 384 + x * 3;
             const float v0 = input[base_2_0_1];
-            a1_0 += v0 * filterWeights[(n0 + 0) * 27 + 18];
-            a1_1 += v0 * filterWeights[(n0 + 1) * 27 + 18];
-            a1_2 += v0 * filterWeights[(n0 + 2) * 27 + 18];
-            a1_3 += v0 * filterWeights[(n0 + 3) * 27 + 18];
+            a1_0 += v0 * w2_0_0_0;
+            a1_1 += v0 * w2_0_1_0;
+            a1_2 += v0 * w2_0_2_0;
+            a1_3 += v0 * w2_0_3_0;
             const float v1 = input[base_2_0_1 + 1];
-            a1_0 += v1 * filterWeights[(n0 + 0) * 27 + 19];
-            a1_1 += v1 * filterWeights[(n0 + 1) * 27 + 19];
-            a1_2 += v1 * filterWeights[(n0 + 2) * 27 + 19];
-            a1_3 += v1 * filterWeights[(n0 + 3) * 27 + 19];
+            a1_0 += v1 * w2_0_0_1;
+            a1_1 += v1 * w2_0_1_1;
+            a1_2 += v1 * w2_0_2_1;
+            a1_3 += v1 * w2_0_3_1;
             const float v2 = input[base_2_0_1 + 2];
-            a1_0 += v2 * filterWeights[(n0 + 0) * 27 + 20];
-            a1_1 += v2 * filterWeights[(n0 + 1) * 27 + 20];
-            a1_2 += v2 * filterWeights[(n0 + 2) * 27 + 20];
-            a1_3 += v2 * filterWeights[(n0 + 3) * 27 + 20];
+            a1_0 += v2 * w2_0_0_2;
+            a1_1 += v2 * w2_0_1_2;
+            a1_2 += v2 * w2_0_2_2;
+            a1_3 += v2 * w2_0_3_2;
         }
 
         if (x < 127)
         {
             const int base_2_0_2 = (y + 1) * 384 + (x + 1) * 3;
             const float v0 = input[base_2_0_2];
-            a2_0 += v0 * filterWeights[(n0 + 0) * 27 + 18];
-            a2_1 += v0 * filterWeights[(n0 + 1) * 27 + 18];
-            a2_2 += v0 * filterWeights[(n0 + 2) * 27 + 18];
-            a2_3 += v0 * filterWeights[(n0 + 3) * 27 + 18];
+            a2_0 += v0 * w2_0_0_0;
+            a2_1 += v0 * w2_0_1_0;
+            a2_2 += v0 * w2_0_2_0;
+            a2_3 += v0 * w2_0_3_0;
             const float v1 = input[base_2_0_2 + 1];
-            a2_0 += v1 * filterWeights[(n0 + 0) * 27 + 19];
-            a2_1 += v1 * filterWeights[(n0 + 1) * 27 + 19];
-            a2_2 += v1 * filterWeights[(n0 + 2) * 27 + 19];
-            a2_3 += v1 * filterWeights[(n0 + 3) * 27 + 19];
+            a2_0 += v1 * w2_0_0_1;
+            a2_1 += v1 * w2_0_1_1;
+            a2_2 += v1 * w2_0_2_1;
+            a2_3 += v1 * w2_0_3_1;
             const float v2 = input[base_2_0_2 + 2];
-            a2_0 += v2 * filterWeights[(n0 + 0) * 27 + 20];
-            a2_1 += v2 * filterWeights[(n0 + 1) * 27 + 20];
-            a2_2 += v2 * filterWeights[(n0 + 2) * 27 + 20];
-            a2_3 += v2 * filterWeights[(n0 + 3) * 27 + 20];
+            a2_0 += v2 * w2_0_0_2;
+            a2_1 += v2 * w2_0_1_2;
+            a2_2 += v2 * w2_0_2_2;
+            a2_3 += v2 * w2_0_3_2;
         }
 
         if (x < 126)
         {
             const int base_2_0_3 = (y + 1) * 384 + (x + 2) * 3;
             const float v0 = input[base_2_0_3];
-            a3_0 += v0 * filterWeights[(n0 + 0) * 27 + 18];
-            a3_1 += v0 * filterWeights[(n0 + 1) * 27 + 18];
-            a3_2 += v0 * filterWeights[(n0 + 2) * 27 + 18];
-            a3_3 += v0 * filterWeights[(n0 + 3) * 27 + 18];
+            a3_0 += v0 * w2_0_0_0;
+            a3_1 += v0 * w2_0_1_0;
+            a3_2 += v0 * w2_0_2_0;
+            a3_3 += v0 * w2_0_3_0;
             const float v1 = input[base_2_0_3 + 1];
-            a3_0 += v1 * filterWeights[(n0 + 0) * 27 + 19];
-            a3_1 += v1 * filterWeights[(n0 + 1) * 27 + 19];
-            a3_2 += v1 * filterWeights[(n0 + 2) * 27 + 19];
-            a3_3 += v1 * filterWeights[(n0 + 3) * 27 + 19];
+            a3_0 += v1 * w2_0_0_1;
+            a3_1 += v1 * w2_0_1_1;
+            a3_2 += v1 * w2_0_2_1;
+            a3_3 += v1 * w2_0_3_1;
             const float v2 = input[base_2_0_3 + 2];
-            a3_0 += v2 * filterWeights[(n0 + 0) * 27 + 20];
-            a3_1 += v2 * filterWeights[(n0 + 1) * 27 + 20];
-            a3_2 += v2 * filterWeights[(n0 + 2) * 27 + 20];
-            a3_3 += v2 * filterWeights[(n0 + 3) * 27 + 20];
+            a3_0 += v2 * w2_0_0_2;
+            a3_1 += v2 * w2_0_1_2;
+            a3_2 += v2 * w2_0_2_2;
+            a3_3 += v2 * w2_0_3_2;
         }
 
         if (x < 125)
         {
             const int base_2_0_4 = (y + 1) * 384 + (x + 3) * 3;
             const float v0 = input[base_2_0_4];
-            a4_0 += v0 * filterWeights[(n0 + 0) * 27 + 18];
-            a4_1 += v0 * filterWeights[(n0 + 1) * 27 + 18];
-            a4_2 += v0 * filterWeights[(n0 + 2) * 27 + 18];
-            a4_3 += v0 * filterWeights[(n0 + 3) * 27 + 18];
+            a4_0 += v0 * w2_0_0_0;
+            a4_1 += v0 * w2_0_1_0;
+            a4_2 += v0 * w2_0_2_0;
+            a4_3 += v0 * w2_0_3_0;
             const float v1 = input[base_2_0_4 + 1];
-            a4_0 += v1 * filterWeights[(n0 + 0) * 27 + 19];
-            a4_1 += v1 * filterWeights[(n0 + 1) * 27 + 19];
-            a4_2 += v1 * filterWeights[(n0 + 2) * 27 + 19];
-            a4_3 += v1 * filterWeights[(n0 + 3) * 27 + 19];
+            a4_0 += v1 * w2_0_0_1;
+            a4_1 += v1 * w2_0_1_1;
+            a4_2 += v1 * w2_0_2_1;
+            a4_3 += v1 * w2_0_3_1;
             const float v2 = input[base_2_0_4 + 2];
-            a4_0 += v2 * filterWeights[(n0 + 0) * 27 + 20];
-            a4_1 += v2 * filterWeights[(n0 + 1) * 27 + 20];
-            a4_2 += v2 * filterWeights[(n0 + 2) * 27 + 20];
-            a4_3 += v2 * filterWeights[(n0 + 3) * 27 + 20];
+            a4_0 += v2 * w2_0_0_2;
+            a4_1 += v2 * w2_0_1_2;
+            a4_2 += v2 * w2_0_2_2;
+            a4_3 += v2 * w2_0_3_2;
         }
 
         if (x < 124)
         {
             const int base_2_0_5 = (y + 1) * 384 + (x + 4) * 3;
             const float v0 = input[base_2_0_5];
-            a5_0 += v0 * filterWeights[(n0 + 0) * 27 + 18];
-            a5_1 += v0 * filterWeights[(n0 + 1) * 27 + 18];
-            a5_2 += v0 * filterWeights[(n0 + 2) * 27 + 18];
-            a5_3 += v0 * filterWeights[(n0 + 3) * 27 + 18];
+            a5_0 += v0 * w2_0_0_0;
+            a5_1 += v0 * w2_0_1_0;
+            a5_2 += v0 * w2_0_2_0;
+            a5_3 += v0 * w2_0_3_0;
             const float v1 = input[base_2_0_5 + 1];
-            a5_0 += v1 * filterWeights[(n0 + 0) * 27 + 19];
-            a5_1 += v1 * filterWeights[(n0 + 1) * 27 + 19];
-            a5_2 += v1 * filterWeights[(n0 + 2) * 27 + 19];
-            a5_3 += v1 * filterWeights[(n0 + 3) * 27 + 19];
+            a5_0 += v1 * w2_0_0_1;
+            a5_1 += v1 * w2_0_1_1;
+            a5_2 += v1 * w2_0_2_1;
+            a5_3 += v1 * w2_0_3_1;
             const float v2 = input[base_2_0_5 + 2];
-            a5_0 += v2 * filterWeights[(n0 + 0) * 27 + 20];
-            a5_1 += v2 * filterWeights[(n0 + 1) * 27 + 20];
-            a5_2 += v2 * filterWeights[(n0 + 2) * 27 + 20];
-            a5_3 += v2 * filterWeights[(n0 + 3) * 27 + 20];
+            a5_0 += v2 * w2_0_0_2;
+            a5_1 += v2 * w2_0_1_2;
+            a5_2 += v2 * w2_0_2_2;
+            a5_3 += v2 * w2_0_3_2;
         }
 
         if (x < 123)
         {
             const int base_2_0_6 = (y + 1) * 384 + (x + 5) * 3;
             const float v0 = input[base_2_0_6];
-            a6_0 += v0 * filterWeights[(n0 + 0) * 27 + 18];
-            a6_1 += v0 * filterWeights[(n0 + 1) * 27 + 18];
-            a6_2 += v0 * filterWeights[(n0 + 2) * 27 + 18];
-            a6_3 += v0 * filterWeights[(n0 + 3) * 27 + 18];
+            a6_0 += v0 * w2_0_0_0;
+            a6_1 += v0 * w2_0_1_0;
+            a6_2 += v0 * w2_0_2_0;
+            a6_3 += v0 * w2_0_3_0;
             const float v1 = input[base_2_0_6 + 1];
-            a6_0 += v1 * filterWeights[(n0 + 0) * 27 + 19];
-            a6_1 += v1 * filterWeights[(n0 + 1) * 27 + 19];
-            a6_2 += v1 * filterWeights[(n0 + 2) * 27 + 19];
-            a6_3 += v1 * filterWeights[(n0 + 3) * 27 + 19];
+            a6_0 += v1 * w2_0_0_1;
+            a6_1 += v1 * w2_0_1_1;
+            a6_2 += v1 * w2_0_2_1;
+            a6_3 += v1 * w2_0_3_1;
             const float v2 = input[base_2_0_6 + 2];
-            a6_0 += v2 * filterWeights[(n0 + 0) * 27 + 20];
-            a6_1 += v2 * filterWeights[(n0 + 1) * 27 + 20];
-            a6_2 += v2 * filterWeights[(n0 + 2) * 27 + 20];
-            a6_3 += v2 * filterWeights[(n0 + 3) * 27 + 20];
+            a6_0 += v2 * w2_0_0_2;
+            a6_1 += v2 * w2_0_1_2;
+            a6_2 += v2 * w2_0_2_2;
+            a6_3 += v2 * w2_0_3_2;
         }
 
         if (x < 122)
         {
             const int base_2_0_7 = (y + 1) * 384 + (x + 6) * 3;
             const float v0 = input[base_2_0_7];
-            a7_0 += v0 * filterWeights[(n0 + 0) * 27 + 18];
-            a7_1 += v0 * filterWeights[(n0 + 1) * 27 + 18];
-            a7_2 += v0 * filterWeights[(n0 + 2) * 27 + 18];
-            a7_3 += v0 * filterWeights[(n0 + 3) * 27 + 18];
+            a7_0 += v0 * w2_0_0_0;
+            a7_1 += v0 * w2_0_1_0;
+            a7_2 += v0 * w2_0_2_0;
+            a7_3 += v0 * w2_0_3_0;
             const float v1 = input[base_2_0_7 + 1];
-            a7_0 += v1 * filterWeights[(n0 + 0) * 27 + 19];
-            a7_1 += v1 * filterWeights[(n0 + 1) * 27 + 19];
-            a7_2 += v1 * filterWeights[(n0 + 2) * 27 + 19];
-            a7_3 += v1 * filterWeights[(n0 + 3) * 27 + 19];
+            a7_0 += v1 * w2_0_0_1;
+            a7_1 += v1 * w2_0_1_1;
+            a7_2 += v1 * w2_0_2_1;
+            a7_3 += v1 * w2_0_3_1;
             const float v2 = input[base_2_0_7 + 2];
-            a7_0 += v2 * filterWeights[(n0 + 0) * 27 + 20];
-            a7_1 += v2 * filterWeights[(n0 + 1) * 27 + 20];
-            a7_2 += v2 * filterWeights[(n0 + 2) * 27 + 20];
-            a7_3 += v2 * filterWeights[(n0 + 3) * 27 + 20];
+            a7_0 += v2 * w2_0_0_2;
+            a7_1 += v2 * w2_0_1_2;
+            a7_2 += v2 * w2_0_2_2;
+            a7_3 += v2 * w2_0_3_2;
         }
 
         // tap (2, 1)
+        const float w2_1_0_0 = filterWeights[(n0 + 0) * 27 + 21];
+        const float w2_1_0_1 = filterWeights[(n0 + 0) * 27 + 22];
+        const float w2_1_0_2 = filterWeights[(n0 + 0) * 27 + 23];
+        const float w2_1_1_0 = filterWeights[(n0 + 1) * 27 + 21];
+        const float w2_1_1_1 = filterWeights[(n0 + 1) * 27 + 22];
+        const float w2_1_1_2 = filterWeights[(n0 + 1) * 27 + 23];
+        const float w2_1_2_0 = filterWeights[(n0 + 2) * 27 + 21];
+        const float w2_1_2_1 = filterWeights[(n0 + 2) * 27 + 22];
+        const float w2_1_2_2 = filterWeights[(n0 + 2) * 27 + 23];
+        const float w2_1_3_0 = filterWeights[(n0 + 3) * 27 + 21];
+        const float w2_1_3_1 = filterWeights[(n0 + 3) * 27 + 22];
+        const float w2_1_3_2 = filterWeights[(n0 + 3) * 27 + 23];
+
         {
             const int base_2_1_0 = (y + 1) * 384 + x * 3;
             const float v0 = input[base_2_1_0];
-            a0_0 += v0 * filterWeights[(n0 + 0) * 27 + 21];
-            a0_1 += v0 * filterWeights[(n0 + 1) * 27 + 21];
-            a0_2 += v0 * filterWeights[(n0 + 2) * 27 + 21];
-            a0_3 += v0 * filterWeights[(n0 + 3) * 27 + 21];
+            a0_0 += v0 * w2_1_0_0;
+            a0_1 += v0 * w2_1_1_0;
+            a0_2 += v0 * w2_1_2_0;
+            a0_3 += v0 * w2_1_3_0;
             const float v1 = input[base_2_1_0 + 1];
-            a0_0 += v1 * filterWeights[(n0 + 0) * 27 + 22];
-            a0_1 += v1 * filterWeights[(n0 + 1) * 27 + 22];
-            a0_2 += v1 * filterWeights[(n0 + 2) * 27 + 22];
-            a0_3 += v1 * filterWeights[(n0 + 3) * 27 + 22];
+            a0_0 += v1 * w2_1_0_1;
+            a0_1 += v1 * w2_1_1_1;
+            a0_2 += v1 * w2_1_2_1;
+            a0_3 += v1 * w2_1_3_1;
             const float v2 = input[base_2_1_0 + 2];
-            a0_0 += v2 * filterWeights[(n0 + 0) * 27 + 23];
-            a0_1 += v2 * filterWeights[(n0 + 1) * 27 + 23];
-            a0_2 += v2 * filterWeights[(n0 + 2) * 27 + 23];
-            a0_3 += v2 * filterWeights[(n0 + 3) * 27 + 23];
+            a0_0 += v2 * w2_1_0_2;
+            a0_1 += v2 * w2_1_1_2;
+            a0_2 += v2 * w2_1_2_2;
+            a0_3 += v2 * w2_1_3_2;
         }
 
         if (x < 127)
         {
             const int base_2_1_1 = (y + 1) * 384 + (x + 1) * 3;
             const float v0 = input[base_2_1_1];
-            a1_0 += v0 * filterWeights[(n0 + 0) * 27 + 21];
-            a1_1 += v0 * filterWeights[(n0 + 1) * 27 + 21];
-            a1_2 += v0 * filterWeights[(n0 + 2) * 27 + 21];
-            a1_3 += v0 * filterWeights[(n0 + 3) * 27 + 21];
+            a1_0 += v0 * w2_1_0_0;
+            a1_1 += v0 * w2_1_1_0;
+            a1_2 += v0 * w2_1_2_0;
+            a1_3 += v0 * w2_1_3_0;
             const float v1 = input[base_2_1_1 + 1];
-            a1_0 += v1 * filterWeights[(n0 + 0) * 27 + 22];
-            a1_1 += v1 * filterWeights[(n0 + 1) * 27 + 22];
-            a1_2 += v1 * filterWeights[(n0 + 2) * 27 + 22];
-            a1_3 += v1 * filterWeights[(n0 + 3) * 27 + 22];
+            a1_0 += v1 * w2_1_0_1;
+            a1_1 += v1 * w2_1_1_1;
+            a1_2 += v1 * w2_1_2_1;
+            a1_3 += v1 * w2_1_3_1;
             const float v2 = input[base_2_1_1 + 2];
-            a1_0 += v2 * filterWeights[(n0 + 0) * 27 + 23];
-            a1_1 += v2 * filterWeights[(n0 + 1) * 27 + 23];
-            a1_2 += v2 * filterWeights[(n0 + 2) * 27 + 23];
-            a1_3 += v2 * filterWeights[(n0 + 3) * 27 + 23];
+            a1_0 += v2 * w2_1_0_2;
+            a1_1 += v2 * w2_1_1_2;
+            a1_2 += v2 * w2_1_2_2;
+            a1_3 += v2 * w2_1_3_2;
         }
 
         if (x < 126)
         {
             const int base_2_1_2 = (y + 1) * 384 + (x + 2) * 3;
             const float v0 = input[base_2_1_2];
-            a2_0 += v0 * filterWeights[(n0 + 0) * 27 + 21];
-            a2_1 += v0 * filterWeights[(n0 + 1) * 27 + 21];
-            a2_2 += v0 * filterWeights[(n0 + 2) * 27 + 21];
-            a2_3 += v0 * filterWeights[(n0 + 3) * 27 + 21];
+            a2_0 += v0 * w2_1_0_0;
+            a2_1 += v0 * w2_1_1_0;
+            a2_2 += v0 * w2_1_2_0;
+            a2_3 += v0 * w2_1_3_0;
             const float v1 = input[base_2_1_2 + 1];
-            a2_0 += v1 * filterWeights[(n0 + 0) * 27 + 22];
-            a2_1 += v1 * filterWeights[(n0 + 1) * 27 + 22];
-            a2_2 += v1 * filterWeights[(n0 + 2) * 27 + 22];
-            a2_3 += v1 * filterWeights[(n0 + 3) * 27 + 22];
+            a2_0 += v1 * w2_1_0_1;
+            a2_1 += v1 * w2_1_1_1;
+            a2_2 += v1 * w2_1_2_1;
+            a2_3 += v1 * w2_1_3_1;
             const float v2 = input[base_2_1_2 + 2];
-            a2_0 += v2 * filterWeights[(n0 + 0) * 27 + 23];
-            a2_1 += v2 * filterWeights[(n0 + 1) * 27 + 23];
-            a2_2 += v2 * filterWeights[(n0 + 2) * 27 + 23];
-            a2_3 += v2 * filterWeights[(n0 + 3) * 27 + 23];
+            a2_0 += v2 * w2_1_0_2;
+            a2_1 += v2 * w2_1_1_2;
+            a2_2 += v2 * w2_1_2_2;
+            a2_3 += v2 * w2_1_3_2;
         }
 
         if (x < 125)
         {
             const int base_2_1_3 = (y + 1) * 384 + (x + 3) * 3;
             const float v0 = input[base_2_1_3];
-            a3_0 += v0 * filterWeights[(n0 + 0) * 27 + 21];
-            a3_1 += v0 * filterWeights[(n0 + 1) * 27 + 21];
-            a3_2 += v0 * filterWeights[(n0 + 2) * 27 + 21];
-            a3_3 += v0 * filterWeights[(n0 + 3) * 27 + 21];
+            a3_0 += v0 * w2_1_0_0;
+            a3_1 += v0 * w2_1_1_0;
+            a3_2 += v0 * w2_1_2_0;
+            a3_3 += v0 * w2_1_3_0;
             const float v1 = input[base_2_1_3 + 1];
-            a3_0 += v1 * filterWeights[(n0 + 0) * 27 + 22];
-            a3_1 += v1 * filterWeights[(n0 + 1) * 27 + 22];
-            a3_2 += v1 * filterWeights[(n0 + 2) * 27 + 22];
-            a3_3 += v1 * filterWeights[(n0 + 3) * 27 + 22];
+            a3_0 += v1 * w2_1_0_1;
+            a3_1 += v1 * w2_1_1_1;
+            a3_2 += v1 * w2_1_2_1;
+            a3_3 += v1 * w2_1_3_1;
             const float v2 = input[base_2_1_3 + 2];
-            a3_0 += v2 * filterWeights[(n0 + 0) * 27 + 23];
-            a3_1 += v2 * filterWeights[(n0 + 1) * 27 + 23];
-            a3_2 += v2 * filterWeights[(n0 + 2) * 27 + 23];
-            a3_3 += v2 * filterWeights[(n0 + 3) * 27 + 23];
+            a3_0 += v2 * w2_1_0_2;
+            a3_1 += v2 * w2_1_1_2;
+            a3_2 += v2 * w2_1_2_2;
+            a3_3 += v2 * w2_1_3_2;
         }
 
         if (x < 124)
         {
             const int base_2_1_4 = (y + 1) * 384 + (x + 4) * 3;
             const float v0 = input[base_2_1_4];
-            a4_0 += v0 * filterWeights[(n0 + 0) * 27 + 21];
-            a4_1 += v0 * filterWeights[(n0 + 1) * 27 + 21];
-            a4_2 += v0 * filterWeights[(n0 + 2) * 27 + 21];
-            a4_3 += v0 * filterWeights[(n0 + 3) * 27 + 21];
+            a4_0 += v0 * w2_1_0_0;
+            a4_1 += v0 * w2_1_1_0;
+            a4_2 += v0 * w2_1_2_0;
+            a4_3 += v0 * w2_1_3_0;
             const float v1 = input[base_2_1_4 + 1];
-            a4_0 += v1 * filterWeights[(n0 + 0) * 27 + 22];
-            a4_1 += v1 * filterWeights[(n0 + 1) * 27 + 22];
-            a4_2 += v1 * filterWeights[(n0 + 2) * 27 + 22];
-            a4_3 += v1 * filterWeights[(n0 + 3) * 27 + 22];
+            a4_0 += v1 * w2_1_0_1;
+            a4_1 += v1 * w2_1_1_1;
+            a4_2 += v1 * w2_1_2_1;
+            a4_3 += v1 * w2_1_3_1;
             const float v2 = input[base_2_1_4 + 2];
-            a4_0 += v2 * filterWeights[(n0 + 0) * 27 + 23];
-            a4_1 += v2 * filterWeights[(n0 + 1) * 27 + 23];
-            a4_2 += v2 * filterWeights[(n0 + 2) * 27 + 23];
-            a4_3 += v2 * filterWeights[(n0 + 3) * 27 + 23];
+            a4_0 += v2 * w2_1_0_2;
+            a4_1 += v2 * w2_1_1_2;
+            a4_2 += v2 * w2_1_2_2;
+            a4_3 += v2 * w2_1_3_2;
         }
 
         if (x < 123)
         {
             const int base_2_1_5 = (y + 1) * 384 + (x + 5) * 3;
             const float v0 = input[base_2_1_5];
-            a5_0 += v0 * filterWeights[(n0 + 0) * 27 + 21];
-            a5_1 += v0 * filterWeights[(n0 + 1) * 27 + 21];
-            a5_2 += v0 * filterWeights[(n0 + 2) * 27 + 21];
-            a5_3 += v0 * filterWeights[(n0 + 3) * 27 + 21];
+            a5_0 += v0 * w2_1_0_0;
+            a5_1 += v0 * w2_1_1_0;
+            a5_2 += v0 * w2_1_2_0;
+            a5_3 += v0 * w2_1_3_0;
             const float v1 = input[base_2_1_5 + 1];
-            a5_0 += v1 * filterWeights[(n0 + 0) * 27 + 22];
-            a5_1 += v1 * filterWeights[(n0 + 1) * 27 + 22];
-            a5_2 += v1 * filterWeights[(n0 + 2) * 27 + 22];
-            a5_3 += v1 * filterWeights[(n0 + 3) * 27 + 22];
+            a5_0 += v1 * w2_1_0_1;
+            a5_1 += v1 * w2_1_1_1;
+            a5_2 += v1 * w2_1_2_1;
+            a5_3 += v1 * w2_1_3_1;
             const float v2 = input[base_2_1_5 + 2];
-            a5_0 += v2 * filterWeights[(n0 + 0) * 27 + 23];
-            a5_1 += v2 * filterWeights[(n0 + 1) * 27 + 23];
-            a5_2 += v2 * filterWeights[(n0 + 2) * 27 + 23];
-            a5_3 += v2 * filterWeights[(n0 + 3) * 27 + 23];
+            a5_0 += v2 * w2_1_0_2;
+            a5_1 += v2 * w2_1_1_2;
+            a5_2 += v2 * w2_1_2_2;
+            a5_3 += v2 * w2_1_3_2;
         }
 
         if (x < 122)
         {
             const int base_2_1_6 = (y + 1) * 384 + (x + 6) * 3;
             const float v0 = input[base_2_1_6];
-            a6_0 += v0 * filterWeights[(n0 + 0) * 27 + 21];
-            a6_1 += v0 * filterWeights[(n0 + 1) * 27 + 21];
-            a6_2 += v0 * filterWeights[(n0 + 2) * 27 + 21];
-            a6_3 += v0 * filterWeights[(n0 + 3) * 27 + 21];
+            a6_0 += v0 * w2_1_0_0;
+            a6_1 += v0 * w2_1_1_0;
+            a6_2 += v0 * w2_1_2_0;
+            a6_3 += v0 * w2_1_3_0;
             const float v1 = input[base_2_1_6 + 1];
-            a6_0 += v1 * filterWeights[(n0 + 0) * 27 + 22];
-            a6_1 += v1 * filterWeights[(n0 + 1) * 27 + 22];
-            a6_2 += v1 * filterWeights[(n0 + 2) * 27 + 22];
-            a6_3 += v1 * filterWeights[(n0 + 3) * 27 + 22];
+            a6_0 += v1 * w2_1_0_1;
+            a6_1 += v1 * w2_1_1_1;
+            a6_2 += v1 * w2_1_2_1;
+            a6_3 += v1 * w2_1_3_1;
             const float v2 = input[base_2_1_6 + 2];
-            a6_0 += v2 * filterWeights[(n0 + 0) * 27 + 23];
-            a6_1 += v2 * filterWeights[(n0 + 1) * 27 + 23];
-            a6_2 += v2 * filterWeights[(n0 + 2) * 27 + 23];
-            a6_3 += v2 * filterWeights[(n0 + 3) * 27 + 23];
+            a6_0 += v2 * w2_1_0_2;
+            a6_1 += v2 * w2_1_1_2;
+            a6_2 += v2 * w2_1_2_2;
+            a6_3 += v2 * w2_1_3_2;
         }
 
         if (x < 121)
         {
             const int base_2_1_7 = (y + 1) * 384 + (x + 7) * 3;
             const float v0 = input[base_2_1_7];
-            a7_0 += v0 * filterWeights[(n0 + 0) * 27 + 21];
-            a7_1 += v0 * filterWeights[(n0 + 1) * 27 + 21];
-            a7_2 += v0 * filterWeights[(n0 + 2) * 27 + 21];
-            a7_3 += v0 * filterWeights[(n0 + 3) * 27 + 21];
+            a7_0 += v0 * w2_1_0_0;
+            a7_1 += v0 * w2_1_1_0;
+            a7_2 += v0 * w2_1_2_0;
+            a7_3 += v0 * w2_1_3_0;
             const float v1 = input[base_2_1_7 + 1];
-            a7_0 += v1 * filterWeights[(n0 + 0) * 27 + 22];
-            a7_1 += v1 * filterWeights[(n0 + 1) * 27 + 22];
-            a7_2 += v1 * filterWeights[(n0 + 2) * 27 + 22];
-            a7_3 += v1 * filterWeights[(n0 + 3) * 27 + 22];
+            a7_0 += v1 * w2_1_0_1;
+            a7_1 += v1 * w2_1_1_1;
+            a7_2 += v1 * w2_1_2_1;
+            a7_3 += v1 * w2_1_3_1;
             const float v2 = input[base_2_1_7 + 2];
-            a7_0 += v2 * filterWeights[(n0 + 0) * 27 + 23];
-            a7_1 += v2 * filterWeights[(n0 + 1) * 27 + 23];
-            a7_2 += v2 * filterWeights[(n0 + 2) * 27 + 23];
-            a7_3 += v2 * filterWeights[(n0 + 3) * 27 + 23];
+            a7_0 += v2 * w2_1_0_2;
+            a7_1 += v2 * w2_1_1_2;
+            a7_2 += v2 * w2_1_2_2;
+            a7_3 += v2 * w2_1_3_2;
         }
 
         // tap (2, 2)
+        const float w2_2_0_0 = filterWeights[(n0 + 0) * 27 + 24];
+        const float w2_2_0_1 = filterWeights[(n0 + 0) * 27 + 25];
+        const float w2_2_0_2 = filterWeights[(n0 + 0) * 27 + 26];
+        const float w2_2_1_0 = filterWeights[(n0 + 1) * 27 + 24];
+        const float w2_2_1_1 = filterWeights[(n0 + 1) * 27 + 25];
+        const float w2_2_1_2 = filterWeights[(n0 + 1) * 27 + 26];
+        const float w2_2_2_0 = filterWeights[(n0 + 2) * 27 + 24];
+        const float w2_2_2_1 = filterWeights[(n0 + 2) * 27 + 25];
+        const float w2_2_2_2 = filterWeights[(n0 + 2) * 27 + 26];
+        const float w2_2_3_0 = filterWeights[(n0 + 3) * 27 + 24];
+        const float w2_2_3_1 = filterWeights[(n0 + 3) * 27 + 25];
+        const float w2_2_3_2 = filterWeights[(n0 + 3) * 27 + 26];
+
         if (x < 127)
         {
             const int base_2_2_0 = (y + 1) * 384 + (x + 1) * 3;
             const float v0 = input[base_2_2_0];
-            a0_0 += v0 * filterWeights[(n0 + 0) * 27 + 24];
-            a0_1 += v0 * filterWeights[(n0 + 1) * 27 + 24];
-            a0_2 += v0 * filterWeights[(n0 + 2) * 27 + 24];
-            a0_3 += v0 * filterWeights[(n0 + 3) * 27 + 24];
+            a0_0 += v0 * w2_2_0_0;
+            a0_1 += v0 * w2_2_1_0;
+            a0_2 += v0 * w2_2_2_0;
+            a0_3 += v0 * w2_2_3_0;
             const float v1 = input[base_2_2_0 + 1];
-            a0_0 += v1 * filterWeights[(n0 + 0) * 27 + 25];
-            a0_1 += v1 * filterWeights[(n0 + 1) * 27 + 25];
-            a0_2 += v1 * filterWeights[(n0 + 2) * 27 + 25];
-            a0_3 += v1 * filterWeights[(n0 + 3) * 27 + 25];
+            a0_0 += v1 * w2_2_0_1;
+            a0_1 += v1 * w2_2_1_1;
+            a0_2 += v1 * w2_2_2_1;
+            a0_3 += v1 * w2_2_3_1;
             const float v2 = input[base_2_2_0 + 2];
-            a0_0 += v2 * filterWeights[(n0 + 0) * 27 + 26];
-            a0_1 += v2 * filterWeights[(n0 + 1) * 27 + 26];
-            a0_2 += v2 * filterWeights[(n0 + 2) * 27 + 26];
-            a0_3 += v2 * filterWeights[(n0 + 3) * 27 + 26];
+            a0_0 += v2 * w2_2_0_2;
+            a0_1 += v2 * w2_2_1_2;
+            a0_2 += v2 * w2_2_2_2;
+            a0_3 += v2 * w2_2_3_2;
         }
 
         if (x < 126)
         {
             const int base_2_2_1 = (y + 1) * 384 + (x + 2) * 3;
             const float v0 = input[base_2_2_1];
-            a1_0 += v0 * filterWeights[(n0 + 0) * 27 + 24];
-            a1_1 += v0 * filterWeights[(n0 + 1) * 27 + 24];
-            a1_2 += v0 * filterWeights[(n0 + 2) * 27 + 24];
-            a1_3 += v0 * filterWeights[(n0 + 3) * 27 + 24];
+            a1_0 += v0 * w2_2_0_0;
+            a1_1 += v0 * w2_2_1_0;
+            a1_2 += v0 * w2_2_2_0;
+            a1_3 += v0 * w2_2_3_0;
             const float v1 = input[base_2_2_1 + 1];
-            a1_0 += v1 * filterWeights[(n0 + 0) * 27 + 25];
-            a1_1 += v1 * filterWeights[(n0 + 1) * 27 + 25];
-            a1_2 += v1 * filterWeights[(n0 + 2) * 27 + 25];
-            a1_3 += v1 * filterWeights[(n0 + 3) * 27 + 25];
+            a1_0 += v1 * w2_2_0_1;
+            a1_1 += v1 * w2_2_1_1;
+            a1_2 += v1 * w2_2_2_1;
+            a1_3 += v1 * w2_2_3_1;
             const float v2 = input[base_2_2_1 + 2];
-            a1_0 += v2 * filterWeights[(n0 + 0) * 27 + 26];
-            a1_1 += v2 * filterWeights[(n0 + 1) * 27 + 26];
-            a1_2 += v2 * filterWeights[(n0 + 2) * 27 + 26];
-            a1_3 += v2 * filterWeights[(n0 + 3) * 27 + 26];
+            a1_0 += v2 * w2_2_0_2;
+            a1_1 += v2 * w2_2_1_2;
+            a1_2 += v2 * w2_2_2_2;
+            a1_3 += v2 * w2_2_3_2;
         }
 
         if (x < 125)
         {
             const int base_2_2_2 = (y + 1) * 384 + (x + 3) * 3;
             const float v0 = input[base_2_2_2];
-            a2_0 += v0 * filterWeights[(n0 + 0) * 27 + 24];
-            a2_1 += v0 * filterWeights[(n0 + 1) * 27 + 24];
-            a2_2 += v0 * filterWeights[(n0 + 2) * 27 + 24];
-            a2_3 += v0 * filterWeights[(n0 + 3) * 27 + 24];
+            a2_0 += v0 * w2_2_0_0;
+            a2_1 += v0 * w2_2_1_0;
+            a2_2 += v0 * w2_2_2_0;
+            a2_3 += v0 * w2_2_3_0;
             const float v1 = input[base_2_2_2 + 1];
-            a2_0 += v1 * filterWeights[(n0 + 0) * 27 + 25];
-            a2_1 += v1 * filterWeights[(n0 + 1) * 27 + 25];
-            a2_2 += v1 * filterWeights[(n0 + 2) * 27 + 25];
-            a2_3 += v1 * filterWeights[(n0 + 3) * 27 + 25];
+            a2_0 += v1 * w2_2_0_1;
+            a2_1 += v1 * w2_2_1_1;
+            a2_2 += v1 * w2_2_2_1;
+            a2_3 += v1 * w2_2_3_1;
             const float v2 = input[base_2_2_2 + 2];
-            a2_0 += v2 * filterWeights[(n0 + 0) * 27 + 26];
-            a2_1 += v2 * filterWeights[(n0 + 1) * 27 + 26];
-            a2_2 += v2 * filterWeights[(n0 + 2) * 27 + 26];
-            a2_3 += v2 * filterWeights[(n0 + 3) * 27 + 26];
+            a2_0 += v2 * w2_2_0_2;
+            a2_1 += v2 * w2_2_1_2;
+            a2_2 += v2 * w2_2_2_2;
+            a2_3 += v2 * w2_2_3_2;
         }
 
         if (x < 124)
         {
             const int base_2_2_3 = (y + 1) * 384 + (x + 4) * 3;
             const float v0 = input[base_2_2_3];
-            a3_0 += v0 * filterWeights[(n0 + 0) * 27 + 24];
-            a3_1 += v0 * filterWeights[(n0 + 1) * 27 + 24];
-            a3_2 += v0 * filterWeights[(n0 + 2) * 27 + 24];
-            a3_3 += v0 * filterWeights[(n0 + 3) * 27 + 24];
+            a3_0 += v0 * w2_2_0_0;
+            a3_1 += v0 * w2_2_1_0;
+            a3_2 += v0 * w2_2_2_0;
+            a3_3 += v0 * w2_2_3_0;
             const float v1 = input[base_2_2_3 + 1];
-            a3_0 += v1 * filterWeights[(n0 + 0) * 27 + 25];
-            a3_1 += v1 * filterWeights[(n0 + 1) * 27 + 25];
-            a3_2 += v1 * filterWeights[(n0 + 2) * 27 + 25];
-            a3_3 += v1 * filterWeights[(n0 + 3) * 27 + 25];
+            a3_0 += v1 * w2_2_0_1;
+            a3_1 += v1 * w2_2_1_1;
+            a3_2 += v1 * w2_2_2_1;
+            a3_3 += v1 * w2_2_3_1;
             const float v2 = input[base_2_2_3 + 2];
-            a3_0 += v2 * filterWeights[(n0 + 0) * 27 + 26];
-            a3_1 += v2 * filterWeights[(n0 + 1) * 27 + 26];
-            a3_2 += v2 * filterWeights[(n0 + 2) * 27 + 26];
-            a3_3 += v2 * filterWeights[(n0 + 3) * 27 + 26];
+            a3_0 += v2 * w2_2_0_2;
+            a3_1 += v2 * w2_2_1_2;
+            a3_2 += v2 * w2_2_2_2;
+            a3_3 += v2 * w2_2_3_2;
         }
 
         if (x < 123)
         {
             const int base_2_2_4 = (y + 1) * 384 + (x + 5) * 3;
             const float v0 = input[base_2_2_4];
-            a4_0 += v0 * filterWeights[(n0 + 0) * 27 + 24];
-            a4_1 += v0 * filterWeights[(n0 + 1) * 27 + 24];
-            a4_2 += v0 * filterWeights[(n0 + 2) * 27 + 24];
-            a4_3 += v0 * filterWeights[(n0 + 3) * 27 + 24];
+            a4_0 += v0 * w2_2_0_0;
+            a4_1 += v0 * w2_2_1_0;
+            a4_2 += v0 * w2_2_2_0;
+            a4_3 += v0 * w2_2_3_0;
             const float v1 = input[base_2_2_4 + 1];
-            a4_0 += v1 * filterWeights[(n0 + 0) * 27 + 25];
-            a4_1 += v1 * filterWeights[(n0 + 1) * 27 + 25];
-            a4_2 += v1 * filterWeights[(n0 + 2) * 27 + 25];
-            a4_3 += v1 * filterWeights[(n0 + 3) * 27 + 25];
+            a4_0 += v1 * w2_2_0_1;
+            a4_1 += v1 * w2_2_1_1;
+            a4_2 += v1 * w2_2_2_1;
+            a4_3 += v1 * w2_2_3_1;
             const float v2 = input[base_2_2_4 + 2];
-            a4_0 += v2 * filterWeights[(n0 + 0) * 27 + 26];
-            a4_1 += v2 * filterWeights[(n0 + 1) * 27 + 26];
-            a4_2 += v2 * filterWeights[(n0 + 2) * 27 + 26];
-            a4_3 += v2 * filterWeights[(n0 + 3) * 27 + 26];
+            a4_0 += v2 * w2_2_0_2;
+            a4_1 += v2 * w2_2_1_2;
+            a4_2 += v2 * w2_2_2_2;
+            a4_3 += v2 * w2_2_3_2;
         }
 
         if (x < 122)
         {
             const int base_2_2_5 = (y + 1) * 384 + (x + 6) * 3;
             const float v0 = input[base_2_2_5];
-            a5_0 += v0 * filterWeights[(n0 + 0) * 27 + 24];
-            a5_1 += v0 * filterWeights[(n0 + 1) * 27 + 24];
-            a5_2 += v0 * filterWeights[(n0 + 2) * 27 + 24];
-            a5_3 += v0 * filterWeights[(n0 + 3) * 27 + 24];
+            a5_0 += v0 * w2_2_0_0;
+            a5_1 += v0 * w2_2_1_0;
+            a5_2 += v0 * w2_2_2_0;
+            a5_3 += v0 * w2_2_3_0;
             const float v1 = input[base_2_2_5 + 1];
-            a5_0 += v1 * filterWeights[(n0 + 0) * 27 + 25];
-            a5_1 += v1 * filterWeights[(n0 + 1) * 27 + 25];
-            a5_2 += v1 * filterWeights[(n0 + 2) * 27 + 25];
-            a5_3 += v1 * filterWeights[(n0 + 3) * 27 + 25];
+            a5_0 += v1 * w2_2_0_1;
+            a5_1 += v1 * w2_2_1_1;
+            a5_2 += v1 * w2_2_2_1;
+            a5_3 += v1 * w2_2_3_1;
             const float v2 = input[base_2_2_5 + 2];
-            a5_0 += v2 * filterWeights[(n0 + 0) * 27 + 26];
-            a5_1 += v2 * filterWeights[(n0 + 1) * 27 + 26];
-            a5_2 += v2 * filterWeights[(n0 + 2) * 27 + 26];
-            a5_3 += v2 * filterWeights[(n0 + 3) * 27 + 26];
+            a5_0 += v2 * w2_2_0_2;
+            a5_1 += v2 * w2_2_1_2;
+            a5_2 += v2 * w2_2_2_2;
+            a5_3 += v2 * w2_2_3_2;
         }
 
         if (x < 121)
         {
             const int base_2_2_6 = (y + 1) * 384 + (x + 7) * 3;
             const float v0 = input[base_2_2_6];
-            a6_0 += v0 * filterWeights[(n0 + 0) * 27 + 24];
-            a6_1 += v0 * filterWeights[(n0 + 1) * 27 + 24];
-            a6_2 += v0 * filterWeights[(n0 + 2) * 27 + 24];
-            a6_3 += v0 * filterWeights[(n0 + 3) * 27 + 24];
+            a6_0 += v0 * w2_2_0_0;
+            a6_1 += v0 * w2_2_1_0;
+            a6_2 += v0 * w2_2_2_0;
+            a6_3 += v0 * w2_2_3_0;
             const float v1 = input[base_2_2_6 + 1];
-            a6_0 += v1 * filterWeights[(n0 + 0) * 27 + 25];
-            a6_1 += v1 * filterWeights[(n0 + 1) * 27 + 25];
-            a6_2 += v1 * filterWeights[(n0 + 2) * 27 + 25];
-            a6_3 += v1 * filterWeights[(n0 + 3) * 27 + 25];
+            a6_0 += v1 * w2_2_0_1;
+            a6_1 += v1 * w2_2_1_1;
+            a6_2 += v1 * w2_2_2_1;
+            a6_3 += v1 * w2_2_3_1;
             const float v2 = input[base_2_2_6 + 2];
-            a6_0 += v2 * filterWeights[(n0 + 0) * 27 + 26];
-            a6_1 += v2 * filterWeights[(n0 + 1) * 27 + 26];
-            a6_2 += v2 * filterWeights[(n0 + 2) * 27 + 26];
-            a6_3 += v2 * filterWeights[(n0 + 3) * 27 + 26];
+            a6_0 += v2 * w2_2_0_2;
+            a6_1 += v2 * w2_2_1_2;
+            a6_2 += v2 * w2_2_2_2;
+            a6_3 += v2 * w2_2_3_2;
         }
 
         if (x < 120)
         {
             const int base_2_2_7 = (y + 1) * 384 + (x + 8) * 3;
             const float v0 = input[base_2_2_7];
-            a7_0 += v0 * filterWeights[(n0 + 0) * 27 + 24];
-            a7_1 += v0 * filterWeights[(n0 + 1) * 27 + 24];
-            a7_2 += v0 * filterWeights[(n0 + 2) * 27 + 24];
-            a7_3 += v0 * filterWeights[(n0 + 3) * 27 + 24];
+            a7_0 += v0 * w2_2_0_0;
+            a7_1 += v0 * w2_2_1_0;
+            a7_2 += v0 * w2_2_2_0;
+            a7_3 += v0 * w2_2_3_0;
             const float v1 = input[base_2_2_7 + 1];
-            a7_0 += v1 * filterWeights[(n0 + 0) * 27 + 25];
-            a7_1 += v1 * filterWeights[(n0 + 1) * 27 + 25];
-            a7_2 += v1 * filterWeights[(n0 + 2) * 27 + 25];
-            a7_3 += v1 * filterWeights[(n0 + 3) * 27 + 25];
+            a7_0 += v1 * w2_2_0_1;
+            a7_1 += v1 * w2_2_1_1;
+            a7_2 += v1 * w2_2_2_1;
+            a7_3 += v1 * w2_2_3_1;
             const float v2 = input[base_2_2_7 + 2];
-            a7_0 += v2 * filterWeights[(n0 + 0) * 27 + 26];
-            a7_1 += v2 * filterWeights[(n0 + 1) * 27 + 26];
-            a7_2 += v2 * filterWeights[(n0 + 2) * 27 + 26];
-            a7_3 += v2 * filterWeights[(n0 + 3) * 27 + 26];
+            a7_0 += v2 * w2_2_0_2;
+            a7_1 += v2 * w2_2_1_2;
+            a7_2 += v2 * w2_2_2_2;
+            a7_3 += v2 * w2_2_3_2;
         }
     }
 
