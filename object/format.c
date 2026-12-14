@@ -1,6 +1,5 @@
 #include "format.h"
 #include <stdlib.h>
-#include <string.h>
 #include <stdio.h>
 #include <math.h>
 #include "../math/vector3.h"
@@ -23,7 +22,6 @@ Error Error_Ok(void) {
 
 void clearBuffers(Camera *camera) {
 	if (!camera) return;
-	int size = camera->screenWidth * camera->screenHeight;
 	// framebuffer: cleared to black background each frame.
 	// memset(camera->framebufferLdr, 0, size * sizeof(uint32));
 	// depthBuffer: 0x7F7F7F7F ~= 3.4e38, indistinguishable from FLT_MAX for depth comparisons.
@@ -207,4 +205,4 @@ void ComputePrevCameraPos(Camera *camera) {
 	camera->prevUp = camera->up;
 	camera->prevFovScale = camera->fovScale;
 	camera->prevAspect = camera->aspect;
-};
+}
