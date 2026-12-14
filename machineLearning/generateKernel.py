@@ -777,25 +777,42 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
     out.append("        barrier(CLK_LOCAL_MEM_FENCE);")
     out.append("    }")
     out.append("")
+    pack = 4 if (filters % 4) == 0 and (perItem % 4) == 0 else 1
     for p in range(columns):
         storeX = "x" if p == 0 else f"x + {p}"
-        for b in range(perItem):
-            cond = "ok" if wholeGroup else f"ok && n0 + {b} < {filters}"
+        for first in range(0, perItem, pack):
+            cond = "ok" if wholeGroup else f"ok && n0 + {first} < {filters}"
             out.append(f"    if ({cond})")
             out.append("    {")
             inner = "        "
-            acc = accName(p, b)
-            out.append(f"{inner}float sum = ({acc}.x + {acc}.y) + ({acc}.z + {acc}.w) + bias[n0 + {b}];")
-            out.append("")
-            out.append(f"{inner}float value = sum;")
-            out.append(f"{inner}switch (activation)")
-            out.append(f"{inner}{{")
-            out.extend(activationCases(inner + "    "))
-            out.append(f"{inner}}}")
-            out.append("")
-            out.append(f"{inner}const int idx = (y * {width} + {storeX}) * {filters} + n0 + {b};")
-            out.append(f"{inner}output[idx] = accumulate ? output[idx] + value : value;")
+            if pack > 1:
+                out.append(f"{inner}float4 value4 = (float4)(0.0f);")
+                out.append("")
+            for b in range(first, first + pack):
+                acc = accName(p, b)
+                if pack > 1:
+                    out.append(f"{inner}{{")
+                line = f"{inner}    " if pack > 1 else inner
+                out.append(f"{line}float sum = ({acc}.x + {acc}.y) + ({acc}.z + {acc}.w) + bias[n0 + {b}];")
+                out.append("")
+                out.append(f"{line}float value = sum;")
+                out.append(f"{line}switch (activation)")
+                out.append(f"{line}{{")
+                out.extend(activationCases(line + "    "))
+                out.append(f"{line}}}")
+                out.append("")
+                if pack > 1:
+                    out.append(f"{line}value4.s{b - first} = value;")
+                    out.append(f"{inner}}}")
+                    out.append("")
+                else:
+                    out.append(f"{line}const int idx = (y * {width} + {storeX}) * {filters} + n0 + {b};")
+                    out.append(f"{line}output[idx] = accumulate ? output[idx] + value : value;")
+            if pack > 1:
+                out.append(f"{inner}const int idx = (y * {width} + {storeX}) * {filters} + n0 + {first};")
+                out.append(f"{inner}*(__global float4*)(output + idx) = accumulate ? *(__global float4*)(output + idx) + value4 : value4;")
             out.append("    }")
+            out.append("")
 
     out.append("}")
     return "\n".join(out) + "\n"
