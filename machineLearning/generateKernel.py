@@ -292,6 +292,8 @@ CONV_TILE_LOCAL_MAX = 3072  # float4 of __local one block may take (48 KB on thi
 CONV_TILE_GROUPS_MIN = 32   # below this the tile's halo re-reads outweigh the shared loads
 CONV_TILE_BLOCKS_MIN = 96   # work groups that fill the device: 3 blocks per SM here
 CONV_TILE_SPLIT_PIXELS = 1024  # below this map size a narrower tile costs more halo than it buys
+CONV_TILE_OCCUPANCY_QUADS = 64  # where 32 float4 accumulators cap occupancy, a thinner block buys waves
+CONV_TILE_OCCUPANCY_PIXELS = 16384  # the doubled filter groups only pay on a map this wide
 
 
 def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
@@ -302,15 +304,18 @@ def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
     fit in one block's __local, which caps the slice, and the tile's halo caps
     how few work groups are still worth having.
     """
-    if filterSize != 3 or channels % 4:
+    if filterSize < 3 or channels % 4:
         return None
     quads = channels // 4
-    if quads < CONV_STAGE_QUADS_MIN:
+    if quads < CONV_STAGE_QUADS_NARROW:
         return None
     if width % CONV_TILE_COLUMNS or width < CONV_TILE_COLUMNS * CONV_TILE_BLOCK_X:
         return None
     perItem = min(perItem, CONV_MAX_PER_ITEM)
-    tilePixels = (CONV_TILE_BLOCK_X * CONV_TILE_COLUMNS + 4) * (CONV_TILE_BLOCK_Y + 2)
+    if quads >= CONV_TILE_OCCUPANCY_QUADS and width * height >= CONV_TILE_OCCUPANCY_PIXELS:
+        perItem = min(perItem, CONV_MAX_PER_ITEM // 2)
+    pad = filterSize // 2
+    tilePixels = (CONV_TILE_BLOCK_X * CONV_TILE_COLUMNS + 2 * pad + 2) * (CONV_TILE_BLOCK_Y + 2 * pad)
     planeBlocks = (-(-width // (CONV_TILE_COLUMNS * CONV_TILE_BLOCK_X))
                    * -(-height // CONV_TILE_BLOCK_Y))
     # A thin filter block leaves too few groups to fill the device; a narrower
@@ -320,10 +325,14 @@ def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
             if perItem <= candidate or planeBlocks * -(-filters // perItem) >= CONV_TILE_BLOCKS_MIN:
                 break
             perItem = candidate
+    # A full 16-filter block on a narrow tile stages its whole weight set for
+    # one slice; the staged body's per-tap reads stay L1-resident and win.
+    if filterSize == 3 and quads < CONV_STAGE_QUADS_MIN and perItem > CONV_MAX_PER_ITEM // 2:
+        return None
     sliceQuads = min(CONV_TILE_SLICE, quads)
     while sliceQuads and (tilePixels + perItem * filterSize * filterSize) * sliceQuads > CONV_TILE_LOCAL_MAX:
         sliceQuads //= 2
-    if not sliceQuads:
+    if not sliceQuads or quads % sliceQuads:
         return None
     groups = -(-filters // perItem)                    # ceil
     blocks = planeBlocks * groups
@@ -671,7 +680,7 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
     filterStride = filterSize * filterSize * channels
     quads = channels // 4
     name = kernelName(width, height, channels, filterSize, filters)
-    tileWidth = blockX * columns + 4
+    tileWidth = blockX * columns + 2 * pad + 2
     blockXCount = -(-width // (blockX * columns))
     threads = blockX * blockY
     slices = quads // sliceQuads
@@ -727,8 +736,8 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
     out.append(f"            const int p = i / {sliceQuads};")
     out.append(f"            const int col = p % {tileWidth};")
     out.append(f"            const int row = p / {tileWidth};")
-    out.append("            const int gx = x0 - 1 + col;")
-    out.append("            const int gy = y0 - 1 + row;")
+    out.append(f"            const int gx = x0 - {pad} + col;")
+    out.append(f"            const int gy = y0 - {pad} + row;")
     out.append(f"            inputLocal[q * {tilePixels} + p] = (gx >= 0 && gx < {width} && gy >= 0 && gy < {height})")
     out.append(f"                ? *(__global const float4*)(input + (gy * {width} + gx) * {channels}"
                f" + 4 * (s * {sliceQuads} + q))")
@@ -755,7 +764,7 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
             dx = i - pad
             tap = j * filterSize + i
             out.append(f"        // tap ({j}, {i})")
-            out.append(f"        {{ const int pTap = (ty + {1 + dy}) * {tileWidth} + tx * {columns} + {1 + dx};")
+            out.append(f"        {{ const int pTap = (ty + {pad + dy}) * {tileWidth} + tx * {columns} + {pad + dx};")
             out.append(f"        for (int q = 0; q < {sliceQuads}; q++)")
             out.append("        {")
             for p in range(columns):
@@ -901,6 +910,12 @@ def generateKernel(width, height, channels, filterSize, filters=1):
             filterBase = j * planeStride + i * channels
 
             out.append(f"{rowInd}// tap ({j}, {i})")
+            if not vec and blockX > 1:
+                # one weight block per tap feeds every column scope
+                for b in range(perItem):
+                    for k in range(channels):
+                        out.append(f"{rowInd}const float w{j}_{i}_{b}_{k} = filterWeights[{wIndex(b, filterBase + k)}];")
+                out.append("")
             for p in range(blockX):
                 # column p owns output x + p, so this tap lands on x + p + dx
                 col = p + dx
@@ -926,7 +941,9 @@ def generateKernel(width, height, channels, filterSize, filters=1):
                         inIndex = f"[{base}]" if k == 0 else f"[{base} + {k}]"
                         out.append(f"{inner}const float v{k} = input{inIndex};")
                         for b in range(perItem):
-                            out.append(f"{inner}{accName(p, b)} += v{k} * filterWeights[{wIndex(b, filterBase + k)}];")
+                            wTerm = (f"w{j}_{i}_{b}_{k}" if (not vec and blockX > 1)
+                                     else f"filterWeights[{wIndex(b, filterBase + k)}]")
+                            out.append(f"{inner}{accName(p, b)} += v{k} * {wTerm};")
                 if guard or blockX > 1:
                     out.append(f"{rowInd}}}")
                 out.append("")
