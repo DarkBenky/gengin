@@ -292,6 +292,8 @@ CONV_TILE_LOCAL_MAX = 3072  # float4 of __local one block may take (48 KB on thi
 CONV_TILE_GROUPS_MIN = 32   # below this the tile's halo re-reads outweigh the shared loads
 CONV_TILE_BLOCKS_MIN = 96   # work groups that fill the device: 3 blocks per SM here
 CONV_TILE_SPLIT_PIXELS = 1024  # below this map size a narrower tile costs more halo than it buys
+CONV_TILE_OCCUPANCY_QUADS = 64  # where 32 float4 accumulators cap occupancy, a thinner block buys waves
+CONV_TILE_OCCUPANCY_PIXELS = 16384  # the doubled filter groups only pay on a map this wide
 
 
 def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
@@ -310,6 +312,8 @@ def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
     if width % CONV_TILE_COLUMNS or width < CONV_TILE_COLUMNS * CONV_TILE_BLOCK_X:
         return None
     perItem = min(perItem, CONV_MAX_PER_ITEM)
+    if quads >= CONV_TILE_OCCUPANCY_QUADS and width * height >= CONV_TILE_OCCUPANCY_PIXELS:
+        perItem = min(perItem, CONV_MAX_PER_ITEM // 2)
     tilePixels = (CONV_TILE_BLOCK_X * CONV_TILE_COLUMNS + 4) * (CONV_TILE_BLOCK_Y + 2)
     planeBlocks = (-(-width // (CONV_TILE_COLUMNS * CONV_TILE_BLOCK_X))
                    * -(-height // CONV_TILE_BLOCK_Y))
