@@ -1,18 +1,6 @@
 #include "saveImage.h"
 
-void SaveImage(const char *filename, const Camera *camera) {
-	if (!filename || !camera || !camera->framebufferLdr) return;
-
-	FILE *f = fopen(filename, "wb");
-	if (!f) {
-		fprintf(stderr, "Error: Could not open %s for writing.\n", filename);
-		return;
-	}
-
-	int width = camera->screenWidth;
-	int height = camera->screenHeight;
-	int rowSize = (width * 3 + 3) & ~3;
-	int dataSize = rowSize * height;
+static void writeBmpHeaders(FILE *f, int width, int height, int dataSize) {
 	int fileSize = 14 + 40 + dataSize;
 
 	// BMP file header (14 bytes)
@@ -79,6 +67,23 @@ void SaveImage(const char *filename, const Camera *camera) {
 
 	fwrite(fileHeader, 1, sizeof(fileHeader), f);
 	fwrite(dibHeader, 1, sizeof(dibHeader), f);
+}
+
+void SaveImage(const char *filename, const Camera *camera) {
+	if (!filename || !camera || !camera->framebufferLdr) return;
+
+	FILE *f = fopen(filename, "wb");
+	if (!f) {
+		fprintf(stderr, "Error: Could not open %s for writing.\n", filename);
+		return;
+	}
+
+	int width = camera->screenWidth;
+	int height = camera->screenHeight;
+	int rowSize = (width * 3 + 3) & ~3;
+	int dataSize = rowSize * height;
+
+	writeBmpHeaders(f, width, height, dataSize);
 
 	// BMP rows are bottom-up, pixels are BGR
 	uint8 row[rowSize];
