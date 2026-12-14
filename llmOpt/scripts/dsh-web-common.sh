@@ -111,6 +111,7 @@ PY
   dshWebPatchLanGuard "$dsh_root"
   if [[ "${DSH_WEB_HOST:-127.0.0.1}" != "127.0.0.1" ]]; then
     dshWebPatchIpLiteralTrust "$bundle"
+    dshWebPatchSidebarTrust "$dsh_dir"
   fi
 }
 
@@ -123,19 +124,19 @@ dshWebCheckJs() {
   return 0
 }
 
-# dshWebPatchIpLiteralTrust <connection-bundle>: let the /api fence accept any
+# dshWebPatchAnyIpFile <file>: let one isTrustedApiRequest fence accept any
 # IP-literal Host, not only the addresses snapshotted at startup.
 #
 # dsh derives trustedHosts once, when the server binds. A machine that changes
 # network (Wi-Fi -> another subnet, DHCP lease) keeps serving index.html but
-# every /api call answers 403, so the UI loads with no models, no workspaces
+# every fenced call answers 403, so the UI loads with no models, no workspaces
 # and no sessions. Accepting IP literals restores exactly the guarantee the
 # derivation was reaching for: DNS rebinding needs an attacker-controlled NAME,
 # so a literal Host is trusted on any address while hostnames stay fenced.
-dshWebPatchIpLiteralTrust() {
-  local bundle="$1"
-  grep -q 'dsh-web-any-ip' "$bundle" && return 0
-  python3 - "$bundle" <<'PY' || echo "warning: Host-fence patch failed - a changed IP will 403 again" >&2
+dshWebPatchAnyIpFile() {
+  local file="$1"
+  [[ -f "$file.orig-backup" ]] || cp "$file" "$file.orig-backup"
+  python3 - "$file" <<'PY' || return 1
 import sys
 path = sys.argv[1]
 src = open(path).read()
@@ -159,8 +160,37 @@ if old not in src:
     raise SystemExit("any-ip: fence condition not found (dsh updated?)")
 open(path, "w").write(src.replace(old, new))
 PY
-  dshWebCheckJs "$bundle" "$bundle.orig-backup"
-  echo "web lan: /api accepts IP-literal hosts in $(basename "$(dirname "$bundle")")"
+  dshWebCheckJs "$file" "$file.orig-backup"
+}
+
+# dshWebPatchIpLiteralTrust <connection-bundle>: the core fence guarding /api
+# and the RPC channels.
+dshWebPatchIpLiteralTrust() {
+  local bundle="$1"
+  grep -q 'dsh-web-any-ip' "$bundle" && return 0
+  if dshWebPatchAnyIpFile "$bundle"; then
+    echo "web lan: /api accepts IP-literal hosts in $(basename "$(dirname "$bundle")")"
+  else
+    echo "warning: Host-fence patch failed - a changed IP will 403 again" >&2
+  fi
+}
+
+# dshWebPatchSidebarTrust <dsh-home>: dsh-better-sidebar mounts its own
+# /sidebar/api fence from a private copy of isTrustedApiRequest, so the core
+# patch never reaches it: after a DHCP change /api answers 200 while every
+# sidebar call (session.cwd, changes.ops, fs.read) still 403s. Patch each
+# installed profile copy.
+dshWebPatchSidebarTrust() {
+  local dsh_home="$1" plugin
+  while IFS= read -r plugin; do
+    [[ -n "$plugin" ]] || continue
+    grep -q 'dsh-web-any-ip' "$plugin" && continue
+    if dshWebPatchAnyIpFile "$plugin"; then
+      echo "web lan: sidebar accepts IP-literal hosts in $plugin"
+    else
+      echo "warning: sidebar Host-fence patch failed - sidebar calls will 403 after a network change" >&2
+    fi
+  done < <(find "$dsh_home" -type f -path '*/dsh-better-sidebar/lib/index.js' 2>/dev/null)
 }
 
 # dshWebPatchLanGuard <dsh-root>: idempotently drop the 0.0.0.0 refusal.
@@ -195,6 +225,7 @@ PY
 # patch point shows up in the launch banner instead of as a mystery 403.
 dshWebPatchStatus() {
   local dsh_root bundle startup token=no auth=on lan=no fence=boot-ips
+  local dsh_home="${1:-${DSH_DIR:-}}" sidebar=absent sidebar_fence=boot-ips
   dsh_root="$(cd "$(dirname "$(command -v dsh)")/.." && pwd)"
   bundle="$dsh_root/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-client-connection/lib/index.js"
   [[ -f "$bundle" ]] || bundle="$(find "$dsh_root" -type f -path '*dsh-client-connection/lib/index.js' 2>/dev/null | head -1 || true)"
@@ -205,8 +236,17 @@ dshWebPatchStatus() {
     grep -q 'dsh-web-any-ip' "$bundle" && fence=any-ip
   fi
   [[ -n "$startup" && -f "$startup" ]] && grep -q 'dsh-web-lan-guard' "$startup" && lan=yes
-  printf 'dsh patches: token=%s auth=%s lan-bind=%s host-fence=%s\n' \
-    "$token" "$auth" "$lan" "$fence"
+  if [[ -n "$dsh_home" ]]; then
+    sidebar="$(find "$dsh_home" -type f -path '*/dsh-better-sidebar/lib/index.js' 2>/dev/null | head -1 || true)"
+    if [[ -n "$sidebar" ]]; then
+      grep -q 'dsh-web-any-ip' "$sidebar" && sidebar_fence=any-ip
+      sidebar="$(basename "$(dirname "$(dirname "$(dirname "$(dirname "$sidebar")")")")")"
+    else
+      sidebar=absent
+    fi
+  fi
+  printf 'dsh patches: token=%s auth=%s lan-bind=%s host-fence=%s sidebar=%s/%s\n' \
+    "$token" "$auth" "$lan" "$fence" "$sidebar" "$sidebar_fence"
   [[ "$lan" == no && "${DSH_WEB_HOST:-127.0.0.1}" != "127.0.0.1" ]] && {
     echo "warning: LAN bind requested but the dsh guard is still in place - " >&2
     echo "  the patch point moved (dsh update?); the UI stays on 127.0.0.1" >&2
@@ -214,6 +254,11 @@ dshWebPatchStatus() {
   [[ "$fence" == boot-ips && "${DSH_WEB_HOST:-127.0.0.1}" != "127.0.0.1" ]] && {
     echo "warning: /api only trusts the IPs seen at startup - after a network" >&2
     echo "  change the page will load without models; restart the service then" >&2
+  }
+  [[ "$sidebar" != absent && "$sidebar_fence" == boot-ips \
+     && "${DSH_WEB_HOST:-127.0.0.1}" != "127.0.0.1" ]] && {
+    echo "warning: the sidebar plugin still fences on startup IPs - after a" >&2
+    echo "  network change sidebar calls answer 403 and the UI shows nothing" >&2
   }
   return 0
 }

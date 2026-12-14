@@ -12,10 +12,11 @@ import chess
 import torch
 import torch.nn as nn
 from torch.utils.data import IterableDataset, DataLoader
+import torch.nn.functional as F
 from datasets import load_dataset
 import wandb as wb
 
-LAYERS = 8
+LAYERS = 4
 KERNELS = 32
 
 SCALE = 400.0
@@ -174,6 +175,76 @@ class Model(nn.Module):
     def forward(self, x):
         return self.fc(self.conv(x)).squeeze(1)
 
+
+class LearnableMemory(nn.Module):
+    def __init__(self, numSlots, embeddingDim):
+        super().__init__()
+
+        self.keys = nn.Parameter(
+            torch.randn(numSlots, embeddingDim) * 0.02
+        )
+
+        self.values = nn.Parameter(
+            torch.randn(numSlots, embeddingDim) * 0.02
+        )
+
+    def forward(self, query):
+        query = F.normalize(query, dim=-1)
+        keys = F.normalize(self.keys, dim=-1)
+
+        similarities = query @ keys.T
+        indices = similarities.argmax(dim=-1)
+
+        retrieved = self.values[indices]
+
+        return retrieved
+
+
+class ModelMemory(nn.Module):
+    def __init__(self, layers=4, kernels=64, slots=4096):
+        super().__init__()
+
+        self.memoryOnInput = LearnableMemory(slots, 24 * 8 * 8)
+
+        self.conv = nn.ModuleList()
+        inChannels = 24
+
+        for _ in range(layers):
+            self.conv.append(nn.Conv2d(inChannels, kernels, 3, padding=1))
+            self.conv.append(nn.BatchNorm2d(kernels))
+            inChannels = kernels
+
+        self.memory = LearnableMemory(slots, kernels * 64)
+
+        self.fc1 = nn.Linear(kernels * 64, 256)
+        self.fc2 = nn.Linear(256, 1)
+
+    def forward(self, x):
+        # Input memory
+        xFlat = x.flatten(start_dim=1)
+        mem1 = self.memoryOnInput(xFlat)
+
+        gate = 2.0 * torch.sigmoid(mem1)
+        x = x * gate.reshape_as(x)
+
+        # Convolution
+        for i in range(0, len(self.conv), 2):
+            x = self.conv[i](x)
+            x = self.conv[i + 1](x)
+            x = F.relu(x)
+
+        # Feature memory
+        xFlat = x.flatten(start_dim=1)
+        mem2 = self.memory(xFlat)
+        x = xFlat + mem2
+
+        # Prediction
+        x = F.relu(self.fc1(x))
+        x = torch.tanh(self.fc2(x))
+
+        return x.squeeze(1)
+
+
 def batchMetrics(p, y):
     # signAcc: right winning side, only on decisive positions (|y| > 0.05)
     # tolAcc: prediction within 0.1 of the label
@@ -227,7 +298,7 @@ def main():
     wb.run.log_code(root=os.path.dirname(os.path.abspath(__file__)),
                     include_fn=lambda p: p.endswith(".py"))
 
-    model = Model(layers=LAYERS, kernels=KERNELS).to(device)
+    model = ModelMemory(layers=LAYERS, kernels=KERNELS, slots=16_000).to(device)
 
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     frozen = sum(p.numel() for p in model.parameters() if not p.requires_grad)

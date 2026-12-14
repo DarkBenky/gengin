@@ -258,7 +258,7 @@ chmod 600 "$PATCH_FILE"
 # optimizer Web UI.
 source "$SCRIPT_DIR/dsh-web-common.sh"
 dshWebPrepareLaunch "$DSH_DIR"
-dshWebPatchStatus
+dshWebPatchStatus "$DSH_DIR"
 
 # The OTel row is launcher-owned (config cannot disable it): opt out via env.
 export DSH_TELEMETRY_MODE=DISABLED DSH_TELEMETRY_DISABLED=1
