@@ -608,9 +608,11 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 	// surfaces already are.  The rollout already slews the plant, so this is not
 	// a reachability question: taking the probe outright tracks marginally
 	// tighter but parks the surfaces against their stops far more often, and the
-	// half-gap keeps the command away from them.
+	// half-gap keeps the command away from them.  The elevator is the exception:
+	// inside TERMINAL_LEAD_RANGE it tracks the probe outright; there the lag loses more intercepts than the stops cost.
+	float trackGain = rangeToTarget < TERMINAL_LEAD_RANGE ? 1.0f : 0.5f;
 	output.Rudder = 0.5f * (bestProbe[0] + planeGetRudder01(&ctrl->plane));
-	output.Elevator = 0.5f * (bestProbe[1] + planeGetElevator01(&ctrl->plane));
+	output.Elevator = trackGain * bestProbe[1] + (1.0f - trackGain) * planeGetElevator01(&ctrl->plane);
 	output.Aileron = 0.5f * (bestProbe[2] + planeGetAileron01(&ctrl->plane));
 
 	output.RudderLoss = bestAxisLoss[0];
