@@ -119,10 +119,14 @@ static void SSRRowTask(void *arg) {
 	}
 }
 
+static void snapshotFramebuffer(Camera *camera, int size) {
+	memcpy(camera->tempFramebufferHdr, camera->framebufferHdr, size * sizeof(float3));
+}
+
 void SSRPostProcessSingleThreaded(Camera *camera) {
 	if (!camera) return;
 	int size = camera->screenWidth * camera->screenHeight;
-	memcpy(camera->tempFramebufferHdr, camera->framebufferHdr, size * sizeof(float3));
+	snapshotFramebuffer(camera, size);
 	for (int row = 0; row < camera->screenHeight; row++)
 		SSRProcessRow(camera, row);
 }
@@ -132,7 +136,7 @@ void SSRPostProcess(Camera *camera, ThreadPool *threadPool, SSRTask *tasks, int 
 	int size = camera->screenWidth * camera->screenHeight;
 	int taskCount = (camera->screenHeight + rowsPerTask - 1) / rowsPerTask;
 	// Snapshot must happen before any task reads tempFramebufferHdr
-	memcpy(camera->tempFramebufferHdr, camera->framebufferHdr, size * sizeof(float3));
+	snapshotFramebuffer(camera, size);
 	for (int t = 0; t < taskCount; t++) {
 		tasks[t].row = t * rowsPerTask;
 		tasks[t].rowCount = rowsPerTask;
