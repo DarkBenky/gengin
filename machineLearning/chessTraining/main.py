@@ -257,6 +257,60 @@ class ModelMemory(nn.Module):
         
         return x.squeeze(1)
 
+class ModelMemoryLopped(nn.Module):
+    def __init__(self, layers=4, kernels=64, slots=4096):
+        super().__init__()
+
+        self.inputGate = nn.Parameter(torch.zeros(24, 8, 8))
+
+        self.conv = nn.ModuleList()
+        inChannels = 24
+
+        for _ in range(layers):
+            self.conv.append(nn.Conv2d(inChannels, kernels, 3, padding=1))
+            self.conv.append(nn.BatchNorm2d(kernels))
+            inChannels = kernels
+
+        self.convFinal = nn.Conv2d(kernels, inChannels, 3, padding=1)
+
+        self.memory = LearnableMemory(slots, kernels * 64)
+
+        self.fc1 = nn.Linear(kernels * 64, 512)
+        self.fc2 = nn.Linear(512, 256)
+        self.fc3 = nn.Linear(256, 1)
+        
+    def forward(self, x):
+        # Input gate
+        x = x * (2.0 * torch.sigmoid(self.inputGate))
+
+        # Convolution
+        for i in range(0, len(self.conv), 2):
+            x = self.conv[i](x)
+            x = self.conv[i + 1](x)
+            x = F.relu(x)
+
+        x = self.convFinal(x)
+        x = F.relu(x)
+
+        # Loop the output of the conv one more time
+        for i in range(0, len(self.conv), 2):
+            x = self.conv[i](x)
+            x = self.conv[i + 1](x)
+            x = F.relu(x)
+
+        # Feature memory
+        xFlat = x.flatten(start_dim=1)
+        mem2 = self.memory(xFlat)
+        gate2 = 2.0 * torch.sigmoid(mem2)
+        x = xFlat * gate2 + mem2
+
+        # Prediction
+        x = F.relu(self.fc1(x))
+        x = F.relu(self.fc2(x))
+        x = torch.tanh(self.fc3(x))
+        
+        return x.squeeze(1)
+
 
 def batchMetrics(p, y):
     # signAcc: right winning side, only on decisive positions (|y| > 0.05)
@@ -312,7 +366,7 @@ def main():
     wb.run.log_code(root=os.path.dirname(os.path.abspath(__file__)),
                     include_fn=lambda p: p.endswith(".py"))
 
-    model = ModelMemory(layers=LAYERS, kernels=KERNELS, slots=SLOTS).to(device)
+    model = ModelMemoryLopped(layers=LAYERS, kernels=KERNELS, slots=SLOTS).to(device)
 
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     frozen = sum(p.numel() for p in model.parameters() if not p.requires_grad)
