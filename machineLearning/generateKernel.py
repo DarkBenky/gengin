@@ -1722,8 +1722,9 @@ def denseRowsPlan(rows, inputFloats, outputFloats):
     """
     vectorized = (inputFloats % 4) == 0
     quads = inputFloats // 4
+    span = quads if vectorized else inputFloats
     lanes = 1
-    if vectorized and quads >= DENSE_GROUP_LANES:
+    if span >= DENSE_GROUP_LANES:
         lanes = DENSE_GROUP_LANES
     return vectorized, quads, lanes
 
@@ -1744,7 +1745,7 @@ def generateKernelDenseRows(rows, inputFloats, outputFloats):
     out.append(f"// rows={rows} inputFloats={inputFloats} outputFloats={outputFloats}")
     out.append(f"// dims: in {rows}x{inputFloats} -> out {rows}x{outputFloats} | weights [{outputFloats}][{inputFloats}] | bias [{outputFloats}]")
     if grouped:
-        out.append(f"// plan: float4 loads, {lanes} work items per output, __local tree reduce")
+        out.append(f"// plan: {'float4' if vectorized else 'scalar'} loads, {lanes} work items per output, __local tree reduce")
     elif vectorized:
         out.append("// plan: one work item per output element, float4 loads")
     else:
@@ -1767,12 +1768,20 @@ def generateKernelDenseRows(rows, inputFloats, outputFloats):
         out.append(f"    const int inBase = (ro / {outputFloats}) * {inputFloats};")
         out.append(f"    const int wBase = o * {inputFloats};")
         out.append("")
-        out.append("    float4 a = (float4)(0.0f);")
-        out.append(f"    for (int i = lid; i < {quads}; i += {lanes})")
-        out.append("        a += *(__global const float4*)(input + inBase + 4 * i) * *(__global const float4*)(weights + wBase + 4 * i);")
-        out.append("")
+        if vectorized:
+            out.append("    float4 a = (float4)(0.0f);")
+            out.append(f"    for (int i = lid; i < {quads}; i += {lanes})")
+            out.append("        a += *(__global const float4*)(input + inBase + 4 * i) * *(__global const float4*)(weights + wBase + 4 * i);")
+            out.append("")
+            partial = "(a.x + a.y) + (a.z + a.w)"
+        else:
+            out.append("    float s = 0.0f;")
+            out.append(f"    for (int i = lid; i < {inputFloats}; i += {lanes})")
+            out.append("        s += input[inBase + i] * weights[wBase + i];")
+            out.append("")
+            partial = "s"
         out.append(f"    __local float part[{lanes}];")
-        out.append("    part[lid] = (a.x + a.y) + (a.z + a.w);")
+        out.append(f"    part[lid] = {partial};")
         out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
         out.append(f"    for (int step = {lanes // 2}; step > 0; step >>= 1)")
         out.append("    {")
