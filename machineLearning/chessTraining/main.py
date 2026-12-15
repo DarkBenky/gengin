@@ -17,11 +17,16 @@ from datasets import load_dataset
 import wandb as wb
 
 LAYERS = 4
-KERNELS = 32
+KERNELS = 64
+MEMORY_TEMP = 0.1
+SLOTS = 2048
 
 SCALE = 400.0
 BATCH = 256
 LR = 1e-3
+INITIAL_LR = 1e-7
+WARMUP_STEPS = 200
+GRAD_CLIP = 1.5
 WEIGHT_DECAY = 1e-4
 EPOCHS = 20
 STEPS_PER_EPOCH = 2000
@@ -188,23 +193,32 @@ class LearnableMemory(nn.Module):
             torch.randn(numSlots, embeddingDim) * 0.02
         )
 
+        self.lastPerplexity = 0.0
+        self.lastQueryPerplexity = 0.0
+        self.lastSharpness = 0.0
+
     def forward(self, query):
-        query = F.normalize(query, dim=-1)
-        keys = F.normalize(self.keys, dim=-1)
+        query = F.normalize(query - query.mean(-1, keepdim=True), dim=-1)
+        keys = F.normalize(self.keys - self.keys.mean(-1, keepdim=True), dim=-1)
 
-        similarities = query @ keys.T
-        indices = similarities.argmax(dim=-1)
+        # soft lookup so keys receive gradients; expected usage gives slot perplexity
+        weights = torch.softmax((query @ keys.T) / MEMORY_TEMP, dim=-1)
+        with torch.no_grad():
+            usage = weights.mean(0)
+            usageEntropy = -(usage * usage.clamp_min(1e-12).log()).sum()
+            self.lastPerplexity = torch.exp(usageEntropy).item()
+            queryEntropy = -(weights * weights.clamp_min(1e-12).log()).sum(-1).mean()
+            self.lastQueryPerplexity = torch.exp(queryEntropy).item()
+            self.lastSharpness = weights.max(-1).values.mean().item()
 
-        retrieved = self.values[indices]
-
-        return retrieved
+        return weights @ self.values
 
 
 class ModelMemory(nn.Module):
     def __init__(self, layers=4, kernels=64, slots=4096):
         super().__init__()
 
-        self.memoryOnInput = LearnableMemory(slots, 24 * 8 * 8)
+        self.inputGate = nn.Parameter(torch.zeros(24, 8, 8))
 
         self.conv = nn.ModuleList()
         inChannels = 24
@@ -216,16 +230,13 @@ class ModelMemory(nn.Module):
 
         self.memory = LearnableMemory(slots, kernels * 64)
 
-        self.fc1 = nn.Linear(kernels * 64, 256)
-        self.fc2 = nn.Linear(256, 1)
-
+        self.fc1 = nn.Linear(kernels * 64, 512)
+        self.fc2 = nn.Linear(512, 256)
+        self.fc3 = nn.Linear(256, 1)
+        
     def forward(self, x):
-        # Input memory
-        xFlat = x.flatten(start_dim=1)
-        mem1 = self.memoryOnInput(xFlat)
-
-        gate = 2.0 * torch.sigmoid(mem1)
-        x = x * gate.reshape_as(x)
+        # Input gate
+        x = x * (2.0 * torch.sigmoid(self.inputGate))
 
         # Convolution
         for i in range(0, len(self.conv), 2):
@@ -241,8 +252,9 @@ class ModelMemory(nn.Module):
 
         # Prediction
         x = F.relu(self.fc1(x))
-        x = torch.tanh(self.fc2(x))
-
+        x = F.relu(self.fc2(x))
+        x = torch.tanh(self.fc3(x))
+        
         return x.squeeze(1)
 
 
@@ -292,14 +304,15 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     wb.init(project="chessEval", config={
         "scale": SCALE, "batch": BATCH, "lr": LR, "weightDecay": WEIGHT_DECAY,
+        "initialLr": INITIAL_LR, "warmupSteps": WARMUP_STEPS, "gradClip": GRAD_CLIP,
         "stepsPerEpoch": STEPS_PER_EPOCH, "trainFiles": TRAIN_FILES, "valFiles": VAL_FILES,
-        "valSteps": VAL_STEPS, "valSeed": VAL_SEED, "layers": LAYERS, "kernels": KERNELS,
+        "valSteps": VAL_STEPS, "valSeed": VAL_SEED, "layers": LAYERS, "kernels": KERNELS, "slots": SLOTS,
     })
     # uploads all .py files next to this script to the run
     wb.run.log_code(root=os.path.dirname(os.path.abspath(__file__)),
                     include_fn=lambda p: p.endswith(".py"))
 
-    model = ModelMemory(layers=LAYERS, kernels=KERNELS, slots=16_000).to(device)
+    model = ModelMemory(layers=LAYERS, kernels=KERNELS, slots=SLOTS).to(device)
 
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     frozen = sum(p.numel() for p in model.parameters() if not p.requires_grad)
@@ -326,6 +339,7 @@ def main():
     globalStep = 0
     for epoch in range(EPOCHS):
         running, runSign, runTol, runCp = 0.0, 0.0, 0.0, 0.0
+        runMemFeat, runQueryFeat, runSharpFeat = 0.0, 0.0, 0.0
         for step in range(STEPS_PER_EPOCH):
             x, y = next(it)
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
@@ -333,6 +347,10 @@ def main():
             p = model(x)
             loss = crit(p, y)
             loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
+            lr = LR if globalStep >= WARMUP_STEPS else INITIAL_LR + (LR - INITIAL_LR) * globalStep / WARMUP_STEPS
+            for group in opt.param_groups:
+                group["lr"] = lr
             opt.step()
 
             s, t, c = batchMetrics(p, y)
@@ -340,14 +358,21 @@ def main():
             runSign += s
             runTol += t
             runCp += c
+            runMemFeat += model.memory.lastPerplexity
+            runQueryFeat += model.memory.lastQueryPerplexity
+            runSharpFeat += model.memory.lastSharpness
             globalStep += 1
             if step % 50 == 49:
                 wb.log({"train/loss": running / 50,
                         "train/signAcc": runSign / 50,
                         "train/tolAcc": runTol / 50,
                         "train/cpErr": runCp / 50,
+                        "train/memPerplexityFeature": runMemFeat / 50,
+                        "train/memQueryPerplexityFeature": runQueryFeat / 50,
+                        "train/memSharpnessFeature": runSharpFeat / 50,
                         "epoch": epoch}, step=globalStep)
                 running, runSign, runTol, runCp = 0.0, 0.0, 0.0, 0.0
+                runMemFeat, runQueryFeat, runSharpFeat = 0.0, 0.0, 0.0
 
         valLoss, valSign, valTol, valCp = evalModel(model, device)
         wb.log({"val/loss": valLoss, "val/signAcc": valSign, "val/tolAcc": valTol,
