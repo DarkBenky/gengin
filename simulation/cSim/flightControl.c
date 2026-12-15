@@ -397,7 +397,9 @@ static float evaluateLossV2PlusTuned2Manoeuver(const Controller *ctrl, float val
 	float finalDist = distanceToTarget(&simPlane, predictedTarget);
 	float alignVelChord = Float3_Length(Float3_Sub(Float3_Normalize(simPlane.velocity), Float3_Normalize(Float3_Sub(target, simPlane.position))));
 	float terminalMiss = flightPathMissDistance(simPlane.velocity, Float3_Sub(predictedTarget, simPlane.position));
-	terminalMiss = fminf(terminalMiss, TERMINAL_MISS_RANGE_FRACTION * currentDist);
+	// Inside the lead range the 0.25 cap flattens the miss gradient the final correction needs.
+	float missCapFraction = currentDist < TERMINAL_LEAD_RANGE ? 1.0f : TERMINAL_MISS_RANGE_FRACTION;
+	terminalMiss = fminf(terminalMiss, missCapFraction * currentDist);
 	float extendedMiss = extendedFlightPathMiss(&ctrl->plane, &simPlane, predictedTarget, targetVel, Float3_Length(ctrl->targetVelocity), simDeltaTime, ctrl->LookaheadSteps);
 
 	float distImprovement = (finalDist - currentDist) * 0.45f + (minDist - currentDist) * 1.10f;
