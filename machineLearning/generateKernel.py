@@ -2445,10 +2445,10 @@ def generateKernelAttention(rows, dim, causal):
     """Scaled dot-product attention over one sequence: (Q, K, V) -> [rows, dim].
 
     One work group per query row.  The scores of that row are reduced twice in
-    __local (max, then the exponential sum) and the exponentiated weights are left
-    in a per-row scratch slice, because the output pass needs all of them at once
-    and recomputing a score is a full dot product.  `causal` restricts row r to
-    keys s <= r; it is a generation-time switch so the kernel carries no branch.
+    __local (max, then the exponential sum) and the exponentiated weights stay
+    in a __local slice of the row, because the output pass needs all of them at
+    once and recomputing a score is a full dot product.  `causal` restricts row r
+    to keys s <= r; it is a generation-time switch so the kernel carries no branch.
     """
     if min(rows, dim) < 1:
         raise ValueError("rows and dim must be >= 1")
@@ -2478,30 +2478,37 @@ def generateKernelAttention(rows, dim, causal):
     out.append(f"    const int r = get_global_id(0) / {lanes};")
     out.append("    const int lid = get_local_id(0);")
     out.append(f"    const int qBase = r * {dim};")
-    out.append(f"    __global float* w = scratch + r * {rows};")
+    out.append(f"    __local float w[{rows}];")
     out.append(f"    const int limit = {limit};")
     out.append("")
-    out.append("    // pass 1: scale every score into the scratch slice and keep the max")
+    out.append("    // pass 1: score every key into the local slice and keep the max")
     out.append("    float m = -INFINITY;")
     out.append("    for (int s = lid; s < limit; s += " + str(lanes) + ")")
     out.append("    {")
-    out.append(f"        float dot = 0.0f;")
-    out.append(f"        for (int d = 0; d < {dim}; d++)")
-    out.append(f"            dot += q[qBase + d] * k[s * {dim} + d];")
-    out.append(f"        const float score = dot * {scale:.9f}f;")
+    if (dim % 4) == 0:
+        out.append(f"        float4 dot4 = (float4)(0.0f);")
+        out.append(f"        for (int d = 0; d < {dim // 4}; d++)")
+        out.append(f"            dot4 += *(__global const float4*)(q + qBase + 4 * d)"
+                   f" * *(__global const float4*)(k + s * {dim} + 4 * d);")
+        out.append(f"        const float score = ((dot4.x + dot4.y) + (dot4.z + dot4.w)) * {scale:.9f}f;")
+    else:
+        out.append(f"        float dot = 0.0f;")
+        out.append(f"        for (int d = 0; d < {dim}; d++)")
+        out.append(f"            dot += q[qBase + d] * k[s * {dim} + d];")
+        out.append(f"        const float score = dot * {scale:.9f}f;")
     out.append("        w[s] = score;")
     out.append("        m = max(m, score);")
     out.append("    }")
     out.append("    part[lid] = m;")
-    out.append("    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+    out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
     if lanes > 1:
         out.append(f"    for (int step = {lanes // 2}; step > 0; step >>= 1)")
         out.append("    {")
         out.append("        if (lid < step) part[lid] = max(part[lid], part[lid + step]);")
-        out.append("        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+        out.append("        barrier(CLK_LOCAL_MEM_FENCE);")
         out.append("    }")
     out.append("    m = part[0];")
-    out.append("    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+    out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
     out.append("")
     out.append("    // pass 2: exponentiate against the max and sum for the normaliser")
     out.append("    float sum = 0.0f;")
@@ -2512,15 +2519,15 @@ def generateKernelAttention(rows, dim, causal):
     out.append("        sum += e;")
     out.append("    }")
     out.append("    part[lid] = sum;")
-    out.append("    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+    out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
     if lanes > 1:
         out.append(f"    for (int step = {lanes // 2}; step > 0; step >>= 1)")
         out.append("    {")
         out.append("        if (lid < step) part[lid] += part[lid + step];")
-        out.append("        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+        out.append("        barrier(CLK_LOCAL_MEM_FENCE);")
         out.append("    }")
     out.append("    sum = part[0];")
-    out.append("    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+    out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
     out.append("")
     out.append("    // pass 3: one lane per output column, weighted sum over the keys")
     out.append(f"    for (int d = lid; d < {dim}; d += {lanes})")

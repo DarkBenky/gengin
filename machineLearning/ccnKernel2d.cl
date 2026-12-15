@@ -5468,29 +5468,29 @@ __kernel void cnn2dAttention_m32_d64(
     const int r = get_global_id(0) / 32;
     const int lid = get_local_id(0);
     const int qBase = r * 64;
-    __global float* w = scratch + r * 32;
+    __local float w[32];
     const int limit = 32;
 
-    // pass 1: scale every score into the scratch slice and keep the max
+    // pass 1: score every key into the local slice and keep the max
     float m = -INFINITY;
     for (int s = lid; s < limit; s += 32)
     {
-        float dot = 0.0f;
-        for (int d = 0; d < 64; d++)
-            dot += q[qBase + d] * k[s * 64 + d];
-        const float score = dot * 0.125000000f;
+        float4 dot4 = (float4)(0.0f);
+        for (int d = 0; d < 16; d++)
+            dot4 += *(__global const float4*)(q + qBase + 4 * d) * *(__global const float4*)(k + s * 64 + 4 * d);
+        const float score = ((dot4.x + dot4.y) + (dot4.z + dot4.w)) * 0.125000000f;
         w[s] = score;
         m = max(m, score);
     }
     part[lid] = m;
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
     for (int step = 16; step > 0; step >>= 1)
     {
         if (lid < step) part[lid] = max(part[lid], part[lid + step]);
-        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+        barrier(CLK_LOCAL_MEM_FENCE);
     }
     m = part[0];
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
 
     // pass 2: exponentiate against the max and sum for the normaliser
     float sum = 0.0f;
@@ -5501,14 +5501,14 @@ __kernel void cnn2dAttention_m32_d64(
         sum += e;
     }
     part[lid] = sum;
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
     for (int step = 16; step > 0; step >>= 1)
     {
         if (lid < step) part[lid] += part[lid + step];
-        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+        barrier(CLK_LOCAL_MEM_FENCE);
     }
     sum = part[0];
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
 
     // pass 3: one lane per output column, weighted sum over the keys
     for (int d = lid; d < 64; d += 32)
@@ -5538,29 +5538,29 @@ __kernel void cnn2dAttention_m32_d64_causal(
     const int r = get_global_id(0) / 32;
     const int lid = get_local_id(0);
     const int qBase = r * 64;
-    __global float* w = scratch + r * 32;
+    __local float w[32];
     const int limit = r + 1;
 
-    // pass 1: scale every score into the scratch slice and keep the max
+    // pass 1: score every key into the local slice and keep the max
     float m = -INFINITY;
     for (int s = lid; s < limit; s += 32)
     {
-        float dot = 0.0f;
-        for (int d = 0; d < 64; d++)
-            dot += q[qBase + d] * k[s * 64 + d];
-        const float score = dot * 0.125000000f;
+        float4 dot4 = (float4)(0.0f);
+        for (int d = 0; d < 16; d++)
+            dot4 += *(__global const float4*)(q + qBase + 4 * d) * *(__global const float4*)(k + s * 64 + 4 * d);
+        const float score = ((dot4.x + dot4.y) + (dot4.z + dot4.w)) * 0.125000000f;
         w[s] = score;
         m = max(m, score);
     }
     part[lid] = m;
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
     for (int step = 16; step > 0; step >>= 1)
     {
         if (lid < step) part[lid] = max(part[lid], part[lid + step]);
-        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+        barrier(CLK_LOCAL_MEM_FENCE);
     }
     m = part[0];
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
 
     // pass 2: exponentiate against the max and sum for the normaliser
     float sum = 0.0f;
@@ -5571,14 +5571,14 @@ __kernel void cnn2dAttention_m32_d64_causal(
         sum += e;
     }
     part[lid] = sum;
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
     for (int step = 16; step > 0; step >>= 1)
     {
         if (lid < step) part[lid] += part[lid + step];
-        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+        barrier(CLK_LOCAL_MEM_FENCE);
     }
     sum = part[0];
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
 
     // pass 3: one lane per output column, weighted sum over the keys
     for (int d = lid; d < 64; d += 32)
