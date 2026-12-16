@@ -663,6 +663,18 @@ MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targ
 		tvcAuthority = thrust * missile->spec.tvcMaxDeg * 0.01745f / (missile->spec.emptyMass + missile->fuelLeft);
 	}
 
+	// Cancel gravity's lateral pull only where fin authority exceeds the plant's max-G limit,
+	// so the trim never takes turning authority from an authority-limited missile.
+	float structLimit = missile->spec.maxG * 9.81f;
+	float gravityWeight = fminf(1.0f, fmaxf(0.0f, (authority - structLimit) / structLimit));
+	if (gravityWeight > 0.0f) {
+		float speedSq = Float3_Dot(missile->velocity, missile->velocity);
+		float gravityScale = 9.81f * gravityWeight;
+		float along = gravityScale * missile->velocity.y / speedSq;
+		accelCmd = Float3_Add(accelCmd, (float3){0.0f, gravityScale, 0.0f, 0.0f});
+		accelCmd = Float3_Sub(accelCmd, Float3_Scale(missile->velocity, along));
+	}
+
 	// Thrust vectoring swings the nose onto the line of sight while the fins are still slow,
 	// with the angle taken from an asin series so the boost path adds no libm call.
 	float3 turnCmd = {0.0f, 0.0f, 0.0f, 0.0f};
