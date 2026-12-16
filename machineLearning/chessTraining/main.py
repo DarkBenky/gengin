@@ -16,8 +16,8 @@ import torch.nn.functional as F
 from datasets import load_dataset
 import wandb as wb
 
-LAYERS = 4
-KERNELS = 64
+LAYERS = 8
+KERNELS = 128
 MEMORY_TEMP = 0.1
 SLOTS = 2048
 
@@ -258,20 +258,38 @@ class ModelMemory(nn.Module):
         return x.squeeze(1)
 
 class ModelMemoryLopped(nn.Module):
-    def __init__(self, layers=4, kernels=64, slots=4096):
+    def __init__(self, layers=4, kernels=64, slots=4096, preLoopBlock = 2, postLoopBlock = 2):
         super().__init__()
 
         self.inputGate = nn.Parameter(torch.zeros(24, 8, 8))
+        self.secondInputGate = nn.Parameter(torch.zeros(24, 8, 8))
+        self.preLoopBlock = preLoopBlock
+        self.postLoopBlock = postLoopBlock
 
         self.conv = nn.ModuleList()
         inChannels = 24
+
+        self.convPreLoopBlock = nn.ModuleList()
+        preChannels = 24
+        for i in range(preLoopBlock):
+            outChannels = 24 if i == preLoopBlock - 1 else kernels
+            self.convPreLoopBlock.append(nn.Conv2d(preChannels, outChannels, 3, padding=1))
+            preChannels = outChannels
 
         for _ in range(layers):
             self.conv.append(nn.Conv2d(inChannels, kernels, 3, padding=1))
             self.conv.append(nn.BatchNorm2d(kernels))
             inChannels = kernels
 
-        self.convFinal = nn.Conv2d(kernels, inChannels, 3, padding=1)
+        self.secondPassBN = nn.ModuleList([
+            nn.BatchNorm2d(kernels) for _ in range(layers)
+        ])
+
+        self.convFinal = nn.Conv2d(kernels, 24, 3, padding=1)
+
+        self.convPostLoopBlock = nn.ModuleList([
+            nn.Conv2d(inChannels, kernels, 3, padding=1) for _ in range(postLoopBlock)
+        ])
 
         self.memory = LearnableMemory(slots, kernels * 64)
 
@@ -283,6 +301,11 @@ class ModelMemoryLopped(nn.Module):
         # Input gate
         x = x * (2.0 * torch.sigmoid(self.inputGate))
 
+        # Convolution pre loop
+        for block in range(self.preLoopBlock):
+            x = self.convPreLoopBlock[block](x)
+            x = F.relu(x)
+
         # Convolution
         for i in range(0, len(self.conv), 2):
             x = self.conv[i](x)
@@ -292,12 +315,20 @@ class ModelMemoryLopped(nn.Module):
         x = self.convFinal(x)
         x = F.relu(x)
 
+        # Second input gate
+        x = x * (2.0 * torch.sigmoid(self.secondInputGate))
+
         # Loop the output of the conv one more time
-        for i in range(0, len(self.conv), 2):
+        for block, i in enumerate(range(0, len(self.conv), 2)):
             x = self.conv[i](x)
-            x = self.conv[i + 1](x)
+            x = self.secondPassBN[block](x)
             x = F.relu(x)
 
+        # Conv post loop
+        for block in range(self.postLoopBlock):
+            x = self.convPostLoopBlock[block](x)
+            x = F.relu(x)
+        
         # Feature memory
         xFlat = x.flatten(start_dim=1)
         mem2 = self.memory(xFlat)
@@ -366,7 +397,7 @@ def main():
     wb.run.log_code(root=os.path.dirname(os.path.abspath(__file__)),
                     include_fn=lambda p: p.endswith(".py"))
 
-    model = ModelMemoryLopped(layers=LAYERS, kernels=KERNELS, slots=SLOTS).to(device)
+    model = ModelMemory(layers=LAYERS, kernels=KERNELS, slots=SLOTS).to(device)
 
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     frozen = sum(p.numel() for p in model.parameters() if not p.requires_grad)
