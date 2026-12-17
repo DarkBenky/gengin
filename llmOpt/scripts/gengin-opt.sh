@@ -760,7 +760,7 @@ if [[ "$ML_MODE" == "1" ]]; then
   else
     echo "[ml] GPU: benches auto-pin to the fastest free GPU (3090 first, 3060 while the 3090 is busy)"
   fi
-  echo "[ml] objective: machineLearning/generateKernel.py layer kernels (suites smoke/core/stress/edges/chain/upscale/srnet/all)"
+  echo "[ml] objective: machineLearning/generateKernel.py layer kernels (suites smoke/core/stress/edges/chain/upscale/srnet/batch/all)"
   echo "[ml] provider: ${PRESET:-default} model: ${MODEL_ARGS[1]:-default}"
   [[ -n "$LOCAL_BACKEND" ]] && echo "[ml] endpoint: $LOCAL_LLM_BASE (router prefix /${local_prefix}, model id ignored)"
 fi

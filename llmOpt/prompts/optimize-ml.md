@@ -109,7 +109,9 @@ PR is NOT a candidate:
   upscale and the
   SR net's 128x128 upscaler layers), `srnet` (23, the two SR training nets:
   64->256 scale 4 and 128->256 scale 2 at C=256, plus smaller-HR and C=128
-  variants), `all` (119, every suite merged without duplicates).  Layer
+  variants), `batch` (33, compile-time batch variants of every layer family at
+  batch 4 plus batched chains and a batch-1 conv control), `all` (151, every
+  suite merged without duplicates).  Layer
   families: conv, pool (max), avgpool, globalavg, dense, denseRows (one weight
   matrix over N rows), softmax, softmaxRows (one row per work group), layernorm
   (eps is a runtime scalar), affine (folded BatchNorm), embedding (int32
@@ -131,12 +133,13 @@ PR is NOT a candidate:
   `translationMaxAbs` must be ~0 - if it is not, the spec does not
   describe the model and the GPU number means nothing.  Run it after any change
   that touches chaining, element counts or layout.
-- `ml_fuzz(kinds, count, seed, reps)` — seeded random shapes per layer kind
-  (odd and degenerate sizes, channel counts that are not multiples of four,
-  awkward pool sizes).  A failure names the exact config id and keeps the spec
-  file, and the same seed reproduces the batch.  This is how a specialisation
-  that only breaks on an untested width gets caught; run it on the kinds your
-  change touches, or with no `kinds` for everything.
+- `ml_fuzz(kinds, count, seed, reps, batch_max)` — seeded random shapes per
+  layer kind (odd and degenerate sizes, channel counts that are not multiples
+  of four, awkward pool sizes; `batch_max > 1` spreads the batch dimension over
+  1..N).  A failure names the exact config id and keeps the spec file, and the
+  same seed reproduces the batch.  This is how a specialisation that only
+  breaks on an untested width gets caught; run it on the kinds your change
+  touches, or with no `kinds` for everything.
 - `quick_ask` — cheap Jev decision model (typed answers with probabilities, no
   text).  Use it for narrow judgments over text you provide.  Advisory: it can
   be wrong — check confidence and decide yourself.  Prefer `yes_no`/`choices`;

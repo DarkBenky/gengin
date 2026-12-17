@@ -27,6 +27,7 @@ Usage:
   python3 torchToJson.py model.pt --input 28x28  # input image size for conv shape inference
   python3 torchToJson.py model.pt --arch sr      # force the SR path (weights JSON + srnet.h glue)
   python3 torchToJson.py model.pt --skip-gen     # don't generate missing kernels
+  python3 torchToJson.py model.pt --batch 8      # prepare kernels, JSON and glue for batch 8
   python3 torchToJson.py model.pt --bn-eps 1e-5  # fold BatchNorm of a plain state dict
 """
 
@@ -42,6 +43,14 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent
 GENERATOR = ROOT / "generateKernel.py"
 KERNEL_FILE = ROOT / "ccnKernel2d.cl"
+
+
+def batchMark(batch):
+    return "" if batch == 1 else f"_b{batch}"
+
+
+def batchTag(batch):
+    return "" if batch == 1 else f"_B{batch}"
 
 
 def loadStateDict(path):
@@ -90,9 +99,12 @@ def writeFloatArray(f, values):
     f.write("\n    ]")
 
 
-def writeJson(outPath, entries):
+def writeJson(outPath, entries, batch=1):
     with open(outPath, "w") as f:
-        f.write("{\n  \"format\": \"kgen-weights\",\n  \"version\": 1,\n  \"layers\": [\n")
+        f.write("{\n  \"format\": \"kgen-weights\",\n  \"version\": 1,\n")
+        if batch != 1:
+            f.write(f"  \"batch\": {batch},\n")
+        f.write("  \"layers\": [\n")
         for i, (spec, w, b) in enumerate(entries):
             f.write(f"    {{\"name\": \"{spec['name']}\", \"type\": \"{spec['type']}\"")
             for key, value in spec["shape"]:
@@ -171,33 +183,39 @@ def detectLayers(state, bnEps):
     return layers
 
 
-def kernelName(kind, **kw):
+def kernelName(kind, batch=1, **kw):
     if kind == "conv":
         name = f"cnn2dFilter_w{kw['w']}_h{kw['h']}_c{kw['c']}_f{kw['f']}"
-        return name + (f"_n{kw['n']}" if kw["n"] > 1 else "")
-    if kind == "pool":
-        return f"cnn2dMaxPool_w{kw['w']}_h{kw['h']}_c{kw['c']}_p{kw['p']}"
-    if kind == "dense":
-        return f"cnn2dDense_i{kw['in']}_o{kw['out']}"
-    if kind == "pixelshuffle":
-        return f"cnn2dPixelShuffle_w{kw['w']}_h{kw['h']}_c{kw['c']}_r{kw['r']}"
-    if kind == "bilinear":
-        return f"cnn2dBilinear_w{kw['w']}_h{kw['h']}_c{kw['c']}_r{kw['r']}"
-    return f"cnn2dSoftmax_n{kw['n']}"
+        base = name + (f"_n{kw['n']}" if kw["n"] > 1 else "")
+    elif kind == "pool":
+        base = f"cnn2dMaxPool_w{kw['w']}_h{kw['h']}_c{kw['c']}_p{kw['p']}"
+    elif kind == "dense":
+        base = f"cnn2dDense_i{kw['in']}_o{kw['out']}"
+    elif kind == "pixelshuffle":
+        base = f"cnn2dPixelShuffle_w{kw['w']}_h{kw['h']}_c{kw['c']}_r{kw['r']}"
+    elif kind == "bilinear":
+        base = f"cnn2dBilinear_w{kw['w']}_h{kw['h']}_c{kw['c']}_r{kw['r']}"
+    else:
+        base = f"cnn2dSoftmax_n{kw['n']}"
+    return base + batchMark(batch)
 
 
-def generatorArgs(kind, **kw):
+def generatorArgs(kind, batch=1, **kw):
     if kind == "conv":
-        return ["conv", kw["w"], kw["h"], kw["c"], kw["f"], kw["n"]]
-    if kind == "pool":
-        return ["pool", kw["w"], kw["h"], kw["c"], kw["p"]]
-    if kind == "dense":
-        return ["dense", kw["in"], kw["out"]]
-    if kind == "pixelshuffle":
-        return ["pixelshuffle", kw["w"], kw["h"], kw["c"], kw["r"]]
-    if kind == "bilinear":
-        return ["bilinear", kw["w"], kw["h"], kw["c"], kw["r"]]
-    return ["softmax", kw["n"]]
+        args = ["conv", kw["w"], kw["h"], kw["c"], kw["f"], kw["n"]]
+    elif kind == "pool":
+        args = ["pool", kw["w"], kw["h"], kw["c"], kw["p"]]
+    elif kind == "dense":
+        args = ["dense", kw["in"], kw["out"]]
+    elif kind == "pixelshuffle":
+        args = ["pixelshuffle", kw["w"], kw["h"], kw["c"], kw["r"]]
+    elif kind == "bilinear":
+        args = ["bilinear", kw["w"], kw["h"], kw["c"], kw["r"]]
+    else:
+        args = ["softmax", kw["n"]]
+    if batch != 1:
+        args = args + ["--batch", batch]
+    return args
 
 
 def analyze(state, inputWH, bnEps):
@@ -271,16 +289,16 @@ def analyze(state, inputWH, bnEps):
     return ops
 
 
-def ensureKernelsFor(wanted, skip):
+def ensureKernelsFor(wanted, skip, batch=1):
     text = KERNEL_FILE.read_text()
     for kind, spec in wanted:
-        name = kernelName(kind, **spec)
+        name = kernelName(kind, batch, **spec)
         if f"kernel void {name}(" in text:
             continue
         if skip:
             print(f"  missing kernel {name} (generation skipped)")
             continue
-        cmd = [sys.executable, str(GENERATOR)] + [str(a) for a in generatorArgs(kind, **spec)]
+        cmd = [sys.executable, str(GENERATOR)] + [str(a) for a in generatorArgs(kind, batch, **spec)]
         try:
             subprocess.run(cmd, check=True, capture_output=True)
         except subprocess.CalledProcessError as err:
@@ -293,17 +311,17 @@ def ensureKernelsFor(wanted, skip):
             raise SystemExit(f"torchToJson: generateKernel.py did not produce {name}")
 
 
-def ensureKernels(ops, skip):
+def ensureKernels(ops, skip, batch=1):
     wanted = []
     for op in ops:
         spec = dict(op["spec"]["shape"])
         wanted.append((op["kind"], spec))
     lastOut = dict(ops[-1]["spec"]["shape"])["out"]
     wanted.append(("softmax", {"n": lastOut}))
-    ensureKernelsFor(wanted, skip)
+    ensureKernelsFor(wanted, skip, batch)
 
 
-def ensureKernelsSR(sr, skip):
+def ensureKernelsSR(sr, skip, batch=1):
     head, tail = sr["head"], sr["tail"]
     w, h, scale, c = sr["w"], sr["h"], sr["scale"], head["n"]
     wanted = [
@@ -313,12 +331,12 @@ def ensureKernelsSR(sr, skip):
         ("pixelshuffle", {"w": w, "h": h, "c": 3, "r": scale}),
         ("bilinear", {"w": w, "h": h, "c": 3, "r": scale}),
     ]
-    ensureKernelsFor(wanted, skip)
+    ensureKernelsFor(wanted, skip, batch)
 
 
-def convert(state, outPath, inputWH, skipGen, bnEps):
+def convert(state, outPath, inputWH, skipGen, bnEps, batch=1):
     ops = analyze(state, inputWH, bnEps)
-    ensureKernels(ops, skipGen)
+    ensureKernels(ops, skipGen, batch)
 
     entries = []
     for op in ops:
@@ -344,17 +362,17 @@ def convert(state, outPath, inputWH, skipGen, bnEps):
         shape = ", ".join(f"{k2}={v}" for k2, v in spec["shape"])
         print(f"  {spec['name']:6s} {spec['key']} {torchShape} -> {shape}  {w.size} floats, bias {0 if b is None else b.size}")
 
-    writeJson(outPath, entries)
+    writeJson(outPath, entries, batch)
 
 
-def convCPrefix(w, h, c, f, n):
+def convCPrefix(w, h, c, f, n, batch=1):
     base = f"KGen_w{w}_h{h}_c{c}_f{f}"
-    return base if n == 1 else f"{base}_n{n}"
+    return (base if n == 1 else f"{base}_n{n}") + batchMark(batch)
 
 
-def convMacroTag(w, h, c, f, n):
+def convMacroTag(w, h, c, f, n, batch=1):
     base = f"W{w}_H{h}_C{c}_F{f}"
-    return base if n == 1 else f"{base}_N{n}"
+    return (base if n == 1 else f"{base}_N{n}") + batchTag(batch)
 
 
 def detectSR(state):
@@ -411,7 +429,7 @@ def analyzeSR(state, inputWH):
     return {"head": head, "tail": tail, "blocks": blocks, "scale": scale, "w": w, "h": h}
 
 
-def writeGlue(path, checkpoint, sr):
+def writeGlue(path, checkpoint, sr, batch=1):
     path = Path(path)
     w, h, scale = sr["w"], sr["h"], sr["scale"]
     c, f = sr["head"]["n"], sr["head"]["f"]
@@ -419,14 +437,14 @@ def writeGlue(path, checkpoint, sr):
     blocks = len(sr["blocks"])
     guard = re.sub(r"\W+", "_", path.stem.upper()).strip("_") + "_H"
 
-    headPref = convCPrefix(w, h, sr["head"]["c"], f, c)
-    headTag = convMacroTag(w, h, sr["head"]["c"], f, c)
-    blockPref = convCPrefix(w, h, c, f, c)
-    blockTag = convMacroTag(w, h, c, f, c)
-    tailPref = convCPrefix(w, h, c, sr["tail"]["f"], sr["tail"]["n"])
-    tailTag = convMacroTag(w, h, c, sr["tail"]["f"], sr["tail"]["n"])
-    shufflePref = f"KGenPixelShuffle_w{w}_h{h}_c{3}_r{scale}"
-    bilinearPref = f"KGenBilinear_w{w}_h{h}_c{3}_r{scale}"
+    headPref = convCPrefix(w, h, sr["head"]["c"], f, c, batch)
+    headTag = convMacroTag(w, h, sr["head"]["c"], f, c, batch)
+    blockPref = convCPrefix(w, h, c, f, c, batch)
+    blockTag = convMacroTag(w, h, c, f, c, batch)
+    tailPref = convCPrefix(w, h, c, sr["tail"]["f"], sr["tail"]["n"], batch)
+    tailTag = convMacroTag(w, h, c, sr["tail"]["f"], sr["tail"]["n"], batch)
+    shufflePref = f"KGenPixelShuffle_w{w}_h{h}_c{3}_r{scale}" + batchMark(batch)
+    bilinearPref = f"KGenBilinear_w{w}_h{h}_c{3}_r{scale}" + batchMark(batch)
 
     def specLine(name, cin, nout, tag):
         return (f"\t{{\"{name}\", \"conv\", {{\"w\", \"h\", \"c\", \"f\", \"n\"}}, "
@@ -444,6 +462,7 @@ def writeGlue(path, checkpoint, sr):
     lines.append('#include "kernelGen.h"')
     lines.append('#include "weightsJson.h"')
     lines.append("")
+    lines.append(f"#define SRNET_BATCH        {batch}")
     lines.append(f"#define SRNET_LR_WIDTH     {w}")
     lines.append(f"#define SRNET_LR_HEIGHT    {h}")
     lines.append(f"#define SRNET_HR_WIDTH     {hrW}")
@@ -451,10 +470,10 @@ def writeGlue(path, checkpoint, sr):
     lines.append(f"#define SRNET_CHANNELS     {c}")
     lines.append(f"#define SRNET_BLOCKS       {blocks}")
     lines.append(f"#define SRNET_SCALE        {scale}")
-    lines.append("#define SRNET_IN_FLOATS    (SRNET_LR_WIDTH * SRNET_LR_HEIGHT * 3)")
+    lines.append("#define SRNET_IN_FLOATS    (SRNET_BATCH * SRNET_LR_WIDTH * SRNET_LR_HEIGHT * 3)")
     lines.append("#define SRNET_STAGE_CHANNELS (SRNET_CHANNELS > 3 * SRNET_SCALE * SRNET_SCALE ? SRNET_CHANNELS : 3 * SRNET_SCALE * SRNET_SCALE)")
-    lines.append("#define SRNET_STAGE_FLOATS   (SRNET_LR_WIDTH * SRNET_LR_HEIGHT * SRNET_STAGE_CHANNELS)")
-    lines.append("#define SRNET_OUT_FLOATS   (SRNET_HR_WIDTH * SRNET_HR_HEIGHT * 3)")
+    lines.append("#define SRNET_STAGE_FLOATS   (SRNET_BATCH * SRNET_LR_WIDTH * SRNET_LR_HEIGHT * SRNET_STAGE_CHANNELS)")
+    lines.append("#define SRNET_OUT_FLOATS   (SRNET_BATCH * SRNET_HR_WIDTH * SRNET_HR_HEIGHT * 3)")
     lines.append("#define SRNET_LAYERS       (2 + 2 * SRNET_BLOCKS)")
     lines.append("")
     lines.append("typedef struct {")
@@ -526,7 +545,7 @@ def writeGlue(path, checkpoint, sr):
     lines.append(f"\t{bilinearPref}_Forward(ctx, &net->skip, lr, hr, 1);")
     lines.append("}")
     lines.append("")
-    lines.append("// Run: host lr -> GPU -> host hr (per-call staging buffers)")
+    lines.append("// Run: host lr [SRNET_BATCH] -> GPU -> host hr [SRNET_BATCH] (per-call staging buffers)")
     lines.append("static inline void SRNet_Run(CL_Context *ctx, SRNet *net, const float *lr, float *hr) {")
     lines.append("\tCL_Buffer lrBuf = CL_Buffer_CreateFromData(ctx, SRNET_IN_FLOATS * sizeof(float), (void *)lr, CL_MEM_READ_ONLY);")
     lines.append("\tCL_Buffer hrBuf = CL_Buffer_Create(ctx, SRNET_OUT_FLOATS * sizeof(float), CL_MEM_READ_WRITE);")
@@ -555,9 +574,9 @@ def writeGlue(path, checkpoint, sr):
     print(f"wrote {path}")
 
 
-def convertSR(state, checkpoint, outPath, inputWH, skipGen, outCPath):
+def convertSR(state, checkpoint, outPath, inputWH, skipGen, outCPath, batch=1):
     sr = analyzeSR(state, inputWH)
-    ensureKernelsSR(sr, skipGen)
+    ensureKernelsSR(sr, skipGen, batch)
     print(f"  SR: {sr['w']}x{sr['h']}x3 -> {sr['w'] * sr['scale']}x{sr['h'] * sr['scale']}x3, "
           f"{len(sr['blocks'])} blocks, {sr['head']['n']} channels, x{sr['scale']}")
 
@@ -581,8 +600,8 @@ def convertSR(state, checkpoint, outPath, inputWH, skipGen, outCPath):
         add(f"block{i}.conv1", convA)
         add(f"block{i}.conv2", convB)
     add("tail", sr["tail"])
-    writeJson(outPath, entries)
-    writeGlue(outCPath, checkpoint, sr)
+    writeJson(outPath, entries, batch)
+    writeGlue(outCPath, checkpoint, sr, batch)
 
 
 def parseInput(text):
@@ -606,10 +625,14 @@ def main():
     ap.add_argument("--out-c", metavar="PATH", default="srnet.h",
                     help="C glue header written for SR checkpoints (default: srnet.h)")
     ap.add_argument("--skip-gen", action="store_true", help="don't auto-generate missing kernels")
+    ap.add_argument("--batch", type=int, default=1, metavar="N",
+                    help="compile-time batch size; generate batch-N kernels and size the glue for N samples")
     ap.add_argument("--bn-eps", type=float, metavar="EPS", default=None,
                     help="BatchNorm eps to fold with when the checkpoint is a plain state dict "
                          "(PyTorch's default is 1e-5)")
     args = ap.parse_args()
+    if args.batch < 1:
+        raise SystemExit(f"torchToJson: --batch must be >= 1, got {args.batch}")
 
     state, module = loadStateDict(args.checkpoint)
     if args.list:
@@ -618,10 +641,11 @@ def main():
             print(f"{key}: {shape}")
         return
     if args.arch == "sr" or (args.arch == "auto" and detectSR(state)):
-        convertSR(state, args.checkpoint, args.out, args.input, args.skip_gen, args.out_c)
+        convertSR(state, args.checkpoint, args.out, args.input, args.skip_gen, args.out_c,
+                  args.batch)
     else:
         convert(state, args.out, args.input, args.skip_gen,
-                bnEpsValues(state, args.bn_eps, module))
+                bnEpsValues(state, args.bn_eps, module), args.batch)
 
 
 if __name__ == "__main__":

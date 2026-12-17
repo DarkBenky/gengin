@@ -38,106 +38,124 @@ def activation(t, kind):
     return torch.clamp(t, min=0.0)
 
 
+def batch_of(params):
+    """Samples per call; batch is the outermost axis of every layer."""
+    return int(params.get("batch", 1))
+
+
 def conv_forward(x, w, b, params, act):
-    """x: [H,W,C] weights: [N,K,K,C] (generator layout) -> [H,W,N]"""
+    """x: [B,H,W,C] weights: [N,K,K,C] (generator layout) -> [B,H,W,N]"""
     size = params["filterSize"]
     pad = size // 2
-    x_t = x.permute(2, 0, 1).unsqueeze(0)                    # [1,C,H,W]
+    n = batch_of(params)
+    x_t = x.view(n, params["height"], params["width"], params["channels"])
+    x_t = x_t.permute(0, 3, 1, 2)                            # [B,C,H,W]
     w_t = w.permute(0, 3, 1, 2).contiguous()                 # [N,C,K,K]
     y = F.conv2d(x_t, w_t, b, padding=pad)
-    return activation(y.squeeze(0).permute(1, 2, 0), act)     # [H,W,N]
+    return activation(y.permute(0, 2, 3, 1), act)            # [B,H,W,N]
 
 
 def pool_forward(x, params):
     size = params["poolSize"]
-    x_t = x.permute(2, 0, 1).unsqueeze(0)
+    n = batch_of(params)
+    x_t = x.view(n, params["height"], params["width"], params["channels"]).permute(0, 3, 1, 2)
     y = F.max_pool2d(x_t, size)
-    return y.squeeze(0).permute(1, 2, 0)
+    return y.permute(0, 2, 3, 1)
 
 
 def avg_pool_forward(x, params):
     """Non-overlapping mean pool: stride == kernel, no padding."""
     size = params["poolSize"]
-    x_t = x.permute(2, 0, 1).unsqueeze(0)
+    n = batch_of(params)
+    x_t = x.view(n, params["height"], params["width"], params["channels"]).permute(0, 3, 1, 2)
     y = F.avg_pool2d(x_t, size)
-    return y.squeeze(0).permute(1, 2, 0)
+    return y.permute(0, 2, 3, 1)
 
 
 def pixel_shuffle_forward(x, params):
-    """torch.nn.PixelShuffle(r) on a channels-last tensor: [H,W,C*r^2] -> [H*r,W*r,C]."""
+    """torch.nn.PixelShuffle(r) on a channels-last tensor: [B,H,W,C*r^2] -> [B,H*r,W*r,C]."""
     r = params["upscale"]
     c = params["channels"]
-    x_t = (x.view(params["height"], params["width"], c * r * r)
-           .permute(2, 0, 1).unsqueeze(0).contiguous())
+    n = batch_of(params)
+    x_t = (x.view(n, params["height"], params["width"], c * r * r)
+           .permute(0, 3, 1, 2).contiguous())
     y = F.pixel_shuffle(x_t, r)
-    return y.squeeze(0).permute(1, 2, 0).reshape(-1)
+    return y.permute(0, 2, 3, 1).reshape(-1)
 
 
 def bilinear_forward(x, params):
-    """F.interpolate(mode="bilinear", align_corners=false): [H,W,C] -> [H*r,W*r,C]."""
+    """F.interpolate(mode="bilinear", align_corners=false): [B,H,W,C] -> [B,H*r,W*r,C]."""
     r = params["upscale"]
     c = params["channels"]
-    x_t = (x.view(params["height"], params["width"], c)
-           .permute(2, 0, 1).unsqueeze(0).contiguous())
+    n = batch_of(params)
+    x_t = (x.view(n, params["height"], params["width"], c)
+           .permute(0, 3, 1, 2).contiguous())
     y = F.interpolate(x_t, scale_factor=r, mode="bilinear")
-    return y.squeeze(0).permute(1, 2, 0).reshape(-1)
+    return y.permute(0, 2, 3, 1).reshape(-1)
 
 
-def dense_forward(x, w, b, act):
-    return activation(w @ x + b, act)
+def dense_forward(x, w, b, params, act):
+    return activation(x.view(batch_of(params), params["inputFloats"]) @ w.t() + b, act)
 
 
 def dense_rows_forward(x, w, b, params, act):
-    """x: [rows, in] -> [rows, out]; one weight matrix shared by every row."""
-    return activation(x.view(params["rows"], params["inputFloats"]) @ w.t() + b, act)
+    """x: [batch*rows, in] -> [batch*rows, out]; one weight matrix shared by every row."""
+    rows = params["rows"] * batch_of(params)
+    return activation(x.view(rows, params["inputFloats"]) @ w.t() + b, act)
 
 
 def embedding_forward(indices, table, params):
-    """[count] int32 indices -> [count, dim] rows gathered from [vocab, dim]."""
-    return F.embedding(indices.view(params["count"]).long(), table).reshape(-1)
+    """[batch*count] int32 indices -> [batch*count, dim] rows gathered from [vocab, dim]."""
+    count = params["count"] * batch_of(params)
+    return F.embedding(indices.view(count).long(), table).reshape(-1)
 
 
 def layer_norm_forward(x, gamma, beta, params):
-    """F.layer_norm over the last axis: [rows, dim] with per-dimension affine."""
-    rows, dim = params["rows"], params["dim"]
+    """F.layer_norm over the last axis: [batch*rows, dim] with per-dimension affine."""
+    rows, dim = params["rows"] * batch_of(params), params["dim"]
     return F.layer_norm(x.view(rows, dim), (dim,), gamma, beta,
                         float(params.get("eps", 1e-5)))
 
 
 def affine_forward(x, scale, shift, params):
     """x * scale + shift per dimension: what F.batch_norm folds to at inference."""
-    rows, dim = params["rows"], params["dim"]
+    rows, dim = params["rows"] * batch_of(params), params["dim"]
     return x.view(rows, dim) * scale + shift
 
 
 def global_avg_forward(x, params):
-    """mean over the whole map per channel: [H, W, C] -> [C]."""
-    h, w, c = params["height"], params["width"], params["channels"]
-    return x.view(h, w, c).mean(dim=(0, 1))
+    """mean over the whole map per channel: [B, H, W, C] -> [B, C]."""
+    n, h, w, c = batch_of(params), params["height"], params["width"], params["channels"]
+    return x.view(n, h, w, c).mean(dim=(1, 2))
 
 
 def attention_forward(q, keys, values, params):
-    """Scaled dot-product attention: softmax(q k^T / sqrt(dim)) v, one sequence.
+    """Scaled dot-product attention: softmax(q k^T / sqrt(dim)) v, B sequences.
 
-    `causal` masks keys s > r, i.e. the same upper-triangular mask the kernel gets
-    at generation time.
+    Keys and values are per batch sample like every other layer input; `causal`
+    masks keys s > r, the same upper-triangular mask the kernel gets at generation
+    time.
     """
     rows, dim = params["rows"], params["dim"]
-    q_t = q.view(rows, dim)
-    scores = (q_t @ keys.t()) / (float(dim) ** 0.5)
+    n = batch_of(params)
+    q_t = q.view(n, rows, dim)
+    k_t = keys.view(n, rows, dim)
+    v_t = values.view(n, rows, dim)
+    scores = torch.matmul(q_t, k_t.transpose(1, 2)) / (float(dim) ** 0.5)
     if params.get("causal"):
         mask = torch.triu(torch.ones(rows, rows, dtype=torch.bool), diagonal=1)
         scores = scores.masked_fill(mask, float("-inf"))
-    return torch.softmax(scores, dim=1) @ values
+    return torch.matmul(torch.softmax(scores, dim=2), v_t)
 
 
-def softmax_forward(x):
-    return torch.softmax(x, dim=0)
+def softmax_forward(x, params):
+    return torch.softmax(x.view(batch_of(params), params["count"]), dim=1).reshape(-1)
 
 
 def softmax_rows_forward(x, params):
-    """[rows, count] -> [rows, count], normalized along dim=1."""
-    return torch.softmax(x.view(params["rows"], params["count"]), dim=1).reshape(-1)
+    """[batch*rows, count] -> [batch*rows, count], normalized along dim=1."""
+    rows = params["rows"] * batch_of(params)
+    return torch.softmax(x.view(rows, params["count"]), dim=1).reshape(-1)
 
 
 def run_layer(layer, x, weights, bias):
@@ -146,16 +164,13 @@ def run_layer(layer, x, weights, bias):
     params = layer.get("params") or {}
     act = layer.get("activation", 0)
     if kind == "conv":
-        return conv_forward(x.view(params["height"], params["width"], params["channels"]),
-                            weights, bias, params, act).reshape(-1)
+        return conv_forward(x, weights, bias, params, act).reshape(-1)
     if kind == "pool":
-        return pool_forward(x.view(params["height"], params["width"], params["channels"]),
-                            params).reshape(-1)
+        return pool_forward(x, params).reshape(-1)
     if kind == "avgpool":
-        return avg_pool_forward(x.view(params["height"], params["width"], params["channels"]),
-                                params).reshape(-1)
+        return avg_pool_forward(x, params).reshape(-1)
     if kind == "dense":
-        return dense_forward(x, weights, bias, act)
+        return dense_forward(x, weights, bias, params, act)
     if kind == "denseRows":
         return dense_rows_forward(x, weights, bias, params, act).reshape(-1)
     if kind == "embedding":
@@ -169,7 +184,7 @@ def run_layer(layer, x, weights, bias):
     if kind == "attention":
         return attention_forward(x, weights, bias, params).reshape(-1)
     if kind == "softmax":
-        return softmax_forward(x)
+        return softmax_forward(x, params)
     if kind == "softmaxRows":
         return softmax_rows_forward(x, params)
     if kind == "shuffle":
@@ -190,10 +205,11 @@ def write_bin(path, tensor):
 def make_input(kind, params, gen):
     """Random input for a layer, scaled by params['inputScale'] when present."""
     scale = float(params.get("inputScale", 1.0))
+    n = batch_of(params)
     if kind == "embedding":
         # int32 indices; build_config writes their raw bytes into in.bin, and the
         # C bench uploads that file verbatim, so the kernel sees real int32 values.
-        return torch.randint(0, params["vocab"], (params["count"],), generator=gen,
+        return torch.randint(0, params["vocab"], (params["count"] * n,), generator=gen,
                              dtype=torch.int32)
     if kind == "dense":
         count = params["inputFloats"]
@@ -214,7 +230,7 @@ def make_input(kind, params, gen):
                  params["upscale"] ** 2)
     else:
         count = params["width"] * params["height"] * params["channels"]
-    return torch.randn(count, generator=gen, dtype=torch.float32) * scale
+    return torch.randn(count * n, generator=gen, dtype=torch.float32) * scale
 
 
 def make_weights(kind, params, gen):
@@ -242,7 +258,7 @@ def make_weights(kind, params, gen):
     if kind == "attention":
         # keys ride in w.bin and values in b.bin: the layer has three inputs and
         # the shim only has slots for an input, a weight array and a bias array.
-        shape = (params["rows"], params["dim"])
+        shape = (params["rows"] * batch_of(params), params["dim"])
         return (torch.randn(shape, generator=gen, dtype=torch.float32) * 0.5,
                 torch.randn(shape, generator=gen, dtype=torch.float32) * 0.5)
     return None, None

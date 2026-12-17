@@ -93,6 +93,8 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--kinds", default=",".join(sorted(KINDS)))
     parser.add_argument("--count", type=int, default=4, help="random shapes per kind")
+    parser.add_argument("--batch-max", type=int, default=1,
+                        help="spread batches 1..N over the random shapes (default 1 = none)")
     parser.add_argument("--seed", type=int, default=12345)
     parser.add_argument("--reps", type=int, default=5)
     parser.add_argument("--keep", action="store_true", help="leave the spec file behind")
@@ -106,6 +108,8 @@ def main():
             raise SystemExit("unknown kind %r (have %s)" % (kind, ", ".join(sorted(KINDS))))
         for index in range(args.count):
             params, act = shapeFor(kind, rng)
+            if args.batch_max > 1:
+                params = dict(params, batch=rng.randint(1, args.batch_max))
             specs.append(specFor(kind, params, act, args.seed, len(specs)))
 
     ids = []

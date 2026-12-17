@@ -95,33 +95,42 @@ WEIGHT_ARITY = {"conv": 2, "dense": 2, "denseRows": 2, "embedding": 1, "layernor
 SCALAR_ARG = {"layernorm"}
 
 
+def _withBatch(params, batch):
+    """Record the compile-time batch only when it is not the default 1."""
+    if batch != 1:
+        params["batch"] = batch
+    return params
+
+
 def conv(width, height, channels, filterSize, filters=1, act="relu", acc=0, seed=None,
-         absTol=None, relTol=None, inputScale=None):
-    params = {"width": width, "height": height, "channels": channels,
-              "filterSize": filterSize, "filters": filters}
+         absTol=None, relTol=None, inputScale=None, batch=1):
+    params = _withBatch({"width": width, "height": height, "channels": channels,
+                         "filterSize": filterSize, "filters": filters}, batch)
     if inputScale is not None:
         params["inputScale"] = inputScale
     return {"kind": "conv", "params": params, "activation": ACTIVATIONS[act],
             "accumulate": acc, "seed": seed, "absTol": absTol, "relTol": relTol}
 
 
-def pool(width, height, channels, poolSize, seed=None):
-    return {"kind": "pool", "params": {"width": width, "height": height,
-                                       "channels": channels, "poolSize": poolSize},
+def pool(width, height, channels, poolSize, seed=None, batch=1):
+    return {"kind": "pool", "params": _withBatch({"width": width, "height": height,
+                                                  "channels": channels, "poolSize": poolSize}, batch),
             "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed}
 
 
-def avgpool(width, height, channels, poolSize, seed=None, absTol=None, relTol=None):
+def avgpool(width, height, channels, poolSize, seed=None, absTol=None, relTol=None,
+            batch=1):
     """Mean over non-overlapping poolSize windows, channels-last."""
-    return {"kind": "avgpool", "params": {"width": width, "height": height,
-                                          "channels": channels, "poolSize": poolSize},
+    return {"kind": "avgpool", "params": _withBatch({"width": width, "height": height,
+                                                     "channels": channels,
+                                                     "poolSize": poolSize}, batch),
             "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
             "absTol": absTol, "relTol": relTol}
 
 
 def dense(inputFloats, outputFloats, act="relu", acc=0, seed=None, absTol=None,
-          relTol=None, inputScale=None):
-    params = {"inputFloats": inputFloats, "outputFloats": outputFloats}
+          relTol=None, inputScale=None, batch=1):
+    params = _withBatch({"inputFloats": inputFloats, "outputFloats": outputFloats}, batch)
     if inputScale is not None:
         params["inputScale"] = inputScale
     return {"kind": "dense", "params": params, "activation": ACTIVATIONS[act],
@@ -129,93 +138,99 @@ def dense(inputFloats, outputFloats, act="relu", acc=0, seed=None, absTol=None,
 
 
 def denseRows(rows, inputFloats, outputFloats, act="relu", acc=0, seed=None, absTol=None,
-              relTol=None, inputScale=None):
+              relTol=None, inputScale=None, batch=1):
     """One weight matrix applied to `rows` independent vectors: [rows,in] -> [rows,out]."""
-    params = {"rows": rows, "inputFloats": inputFloats, "outputFloats": outputFloats}
+    params = _withBatch({"rows": rows, "inputFloats": inputFloats,
+                         "outputFloats": outputFloats}, batch)
     if inputScale is not None:
         params["inputScale"] = inputScale
     return {"kind": "denseRows", "params": params, "activation": ACTIVATIONS[act],
             "accumulate": acc, "seed": seed, "absTol": absTol, "relTol": relTol}
 
 
-def softmax(count, seed=None, absTol=None, relTol=None, inputScale=None):
-    params = {"count": count}
+def softmax(count, seed=None, absTol=None, relTol=None, inputScale=None, batch=1):
+    params = _withBatch({"count": count}, batch)
     if inputScale is not None:
         params["inputScale"] = inputScale
     return {"kind": "softmax", "params": params, "activation": ACTIVATIONS["none"],
             "accumulate": 0, "seed": seed, "absTol": absTol, "relTol": relTol}
 
 
-def softmaxRows(rows, count, seed=None, absTol=None, relTol=None, inputScale=None):
+def softmaxRows(rows, count, seed=None, absTol=None, relTol=None, inputScale=None,
+                batch=1):
     """torch.softmax(x, dim=1) on a [rows, count] tensor."""
-    params = {"rows": rows, "count": count}
+    params = _withBatch({"rows": rows, "count": count}, batch)
     if inputScale is not None:
         params["inputScale"] = inputScale
     return {"kind": "softmaxRows", "params": params, "activation": ACTIVATIONS["none"],
             "accumulate": 0, "seed": seed, "absTol": absTol, "relTol": relTol}
 
 
-def embedding(vocab, dim, count, seed=None, absTol=None, relTol=None):
+def embedding(vocab, dim, count, seed=None, absTol=None, relTol=None, batch=1):
     """F.embedding: count int32 indices -> [count, dim] rows of a [vocab, dim] table."""
-    return {"kind": "embedding", "params": {"vocab": vocab, "dim": dim, "count": count},
+    return {"kind": "embedding", "params": _withBatch({"vocab": vocab, "dim": dim,
+                                                       "count": count}, batch),
             "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
             "absTol": absTol, "relTol": relTol}
 
 
-def layernorm(rows, dim, eps=1e-5, seed=None, absTol=None, relTol=None):
+def layernorm(rows, dim, eps=1e-5, seed=None, absTol=None, relTol=None, batch=1):
     """F.layer_norm over the last axis: [rows, dim], gamma/beta per dimension.
 
     `eps` is a runtime scalar (the C bench passes it as the kernel's float arg),
     so it travels in the manifest rather than in the generated source.
     """
     return {"kind": "layernorm",
-            "params": {"rows": rows, "dim": dim, "eps": eps},
+            "params": _withBatch({"rows": rows, "dim": dim, "eps": eps}, batch),
             "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
             "absTol": absTol, "relTol": relTol}
 
 
-def affine(rows, dim, seed=None, absTol=None, relTol=None):
+def affine(rows, dim, seed=None, absTol=None, relTol=None, batch=1):
     """x * scale + shift per dimension: a BatchNorm folded for inference."""
-    return {"kind": "affine", "params": {"rows": rows, "dim": dim},
+    return {"kind": "affine", "params": _withBatch({"rows": rows, "dim": dim}, batch),
             "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
             "absTol": absTol, "relTol": relTol}
 
 
-def globalavg(width, height, channels, seed=None, absTol=None, relTol=None):
+def globalavg(width, height, channels, seed=None, absTol=None, relTol=None, batch=1):
     """Mean over the whole map per channel: [H, W, C] -> [C]."""
     return {"kind": "globalavg",
-            "params": {"width": width, "height": height, "channels": channels},
+            "params": _withBatch({"width": width, "height": height,
+                                  "channels": channels}, batch),
             "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
             "absTol": absTol, "relTol": relTol}
 
 
-def attention(rows, dim, causal=0, seed=None, absTol=None, relTol=None):
+def attention(rows, dim, causal=0, seed=None, absTol=None, relTol=None, batch=1):
     """Scaled dot-product attention over one sequence of `rows` tokens.
 
     The shim carries one data input and one weight/bias pair, so the queries are
     the layer input, the keys are its weights and the values are its bias.
     """
     return {"kind": "attention",
-            "params": {"rows": rows, "dim": dim, "causal": int(bool(causal))},
+            "params": _withBatch({"rows": rows, "dim": dim, "causal": int(bool(causal))},
+                                 batch),
             "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
             "absTol": absTol, "relTol": relTol}
 
 
-def shuffle(width, height, channels, upscale=2, seed=None, absTol=None, relTol=None):
+def shuffle(width, height, channels, upscale=2, seed=None, absTol=None, relTol=None,
+            batch=1):
     """torch.nn.PixelShuffle(upscale): (H,W,C*r^2) -> (H*r,W*r,C), channels-last."""
     return {"kind": "shuffle",
-            "params": {"width": width, "height": height, "channels": channels,
-                       "upscale": upscale},
+            "params": _withBatch({"width": width, "height": height, "channels": channels,
+                                  "upscale": upscale}, batch),
             "activation": ACTIVATIONS["none"], "accumulate": 0, "seed": seed,
             "absTol": absTol, "relTol": relTol}
 
 
 def bilinear(width, height, channels, upscale=2, acc=0, seed=None, absTol=None,
-             relTol=None):
+             relTol=None, batch=1):
     """Bilinear upscale, align_corners=false: (H,W,C) -> (H*r,W*r,C), channels-last."""
     return {"kind": "bilinear",
-            "params": {"width": width, "height": height, "channels": channels,
-                       "upscale": upscale},
+            "params": _withBatch({"width": width, "height": height, "channels": channels,
+                                  "upscale": upscale}, batch),
             "activation": ACTIVATIONS["none"], "accumulate": acc, "seed": seed,
             "absTol": absTol, "relTol": relTol}
 
@@ -272,11 +287,20 @@ def config_id(spec):
         parts.append("acc")
     if (spec.get("params") or {}).get("inputScale"):
         parts.append("s%g" % spec["params"]["inputScale"])
+    batch = (spec.get("params") or {}).get("batch", 1)
+    if batch != 1:
+        parts.append("b%d" % batch)
     return "%s:%s" % (kind, "_".join(parts))
 
 
 def _layer_tag(layer):
     """Compact per-layer tag, so chain ids stay unique and readable."""
+    tag = _layer_tag_shape(layer)
+    batch = layer["params"].get("batch", 1)
+    return tag if batch == 1 else "%sb%d" % (tag, batch)
+
+
+def _layer_tag_shape(layer):
     kind = layer["kind"]
     params = layer["params"]
     if kind == "conv":
@@ -314,65 +338,71 @@ def _layer_tag(layer):
     return "s%d" % params["count"]
 
 
+def _batch_of(params):
+    return int(params.get("batch", 1))
+
+
 def layer_output_floats(spec):
     """Output element count for one layer (used for chain validation)."""
     kind = spec["kind"]
     params = spec["params"]
+    n = _batch_of(params)
     if kind == "conv":
-        return params["width"] * params["height"] * params["filters"]
+        return params["width"] * params["height"] * params["filters"] * n
     if kind == "pool":
         return ((params["width"] // params["poolSize"]) *
-                (params["height"] // params["poolSize"]) * params["channels"])
+                (params["height"] // params["poolSize"]) * params["channels"] * n)
     if kind == "avgpool":
         return ((params["width"] // params["poolSize"]) *
-                (params["height"] // params["poolSize"]) * params["channels"])
+                (params["height"] // params["poolSize"]) * params["channels"] * n)
     if kind == "dense":
-        return params["outputFloats"]
+        return params["outputFloats"] * n
     if kind == "denseRows":
-        return params["rows"] * params["outputFloats"]
+        return params["rows"] * params["outputFloats"] * n
     if kind == "softmax":
-        return params["count"]
+        return params["count"] * n
     if kind == "softmaxRows":
-        return params["rows"] * params["count"]
+        return params["rows"] * params["count"] * n
     if kind == "embedding":
-        return params["count"] * params["dim"]
+        return params["count"] * params["dim"] * n
     if kind == "layernorm":
-        return params["rows"] * params["dim"]
+        return params["rows"] * params["dim"] * n
     if kind == "affine":
-        return params["rows"] * params["dim"]
+        return params["rows"] * params["dim"] * n
     if kind == "globalavg":
-        return params["channels"]
+        return params["channels"] * n
     if kind == "attention":
-        return params["rows"] * params["dim"]
+        return params["rows"] * params["dim"] * n
     if kind in ("shuffle", "bilinear"):
         return ((params["width"] * params["upscale"]) * (params["height"] * params["upscale"]) *
-                params["channels"])
+                params["channels"] * n)
     raise ValueError("no output size for kind %r" % kind)
 
 
 def layer_input_floats(spec):
     kind = spec["kind"]
     params = spec["params"]
+    n = _batch_of(params)
     if kind == "dense":
-        return params["inputFloats"]
+        return params["inputFloats"] * n
     if kind == "denseRows":
-        return params["rows"] * params["inputFloats"]
+        return params["rows"] * params["inputFloats"] * n
     if kind == "softmax":
-        return params["count"]
+        return params["count"] * n
     if kind == "softmaxRows":
-        return params["rows"] * params["count"]
+        return params["rows"] * params["count"] * n
     if kind == "embedding":
-        return params["count"]
+        return params["count"] * n
     if kind == "layernorm":
-        return params["rows"] * params["dim"]
+        return params["rows"] * params["dim"] * n
     if kind == "affine":
-        return params["rows"] * params["dim"]
+        return params["rows"] * params["dim"] * n
     if kind == "attention":
-        return params["rows"] * params["dim"]
+        return params["rows"] * params["dim"] * n
     if kind == "shuffle":
         r = params["upscale"]
-        return params["width"] * params["height"] * params["channels"] * r * r
-    return params["width"] * params["height"] * params["channels"]
+        return params["width"] * params["height"] * params["channels"] * r * r * n
+    return params["width"] * params["height"] * params["channels"] * n
 
 
 def config_floats(spec):
@@ -410,74 +440,75 @@ def config_work(spec):
 
     kind = spec["kind"]
     params = spec["params"]
+    b = _batch_of(params)  # weights stay shared, inputs/outputs multiply by batch
     if kind == "conv":
         w, h, c = params["width"], params["height"], params["channels"]
         k, n = params["filterSize"], params["filters"]
         flops = 2.0 * k * k * c * w * h * n
-        bytes_ = 4.0 * (w * h * c + n * k * k * c + n + w * h * n)
+        bytes_ = 4.0 * (b * (w * h * c + w * h * n) + n * k * k * c + n)
     elif kind == "pool":
         w, h, c, p = (params["width"], params["height"], params["channels"],
                       params["poolSize"])
         out = (w // p) * (h // p) * c
         flops = float((p * p - 1) * out)
-        bytes_ = 4.0 * (w * h * c + out)
+        bytes_ = 4.0 * b * (w * h * c + out)
     elif kind == "avgpool":
         w, h, c, p = (params["width"], params["height"], params["channels"],
                       params["poolSize"])
         out = (w // p) * (h // p) * c
         flops = float((p * p - 1) * out)
-        bytes_ = 4.0 * (w * h * c + out)
+        bytes_ = 4.0 * b * (w * h * c + out)
     elif kind == "dense":
         i, o = params["inputFloats"], params["outputFloats"]
         flops = 2.0 * i * o
-        bytes_ = 4.0 * (i + o * i + o + o)
+        bytes_ = 4.0 * (b * (i + o) + o * i + o)
     elif kind == "denseRows":
         rows, i, o = params["rows"], params["inputFloats"], params["outputFloats"]
         flops = 2.0 * rows * i * o
-        bytes_ = 4.0 * (rows * i + o * i + o + rows * o)
+        bytes_ = 4.0 * (b * rows * (i + o) + o * i + o)
     elif kind == "softmaxRows":
         n = params["rows"] * params["count"]
         flops = 4.0 * n
-        bytes_ = 4.0 * (2 * n)
+        bytes_ = 4.0 * b * (2 * n)
     elif kind == "embedding":
         v, d, n = params["vocab"], params["dim"], params["count"]
         flops = float(0)  # pure gather: one load and one store per output float
-        bytes_ = 4.0 * (n + v * d + n * d)
+        bytes_ = 4.0 * (b * n * (1 + d) + v * d)
     elif kind == "layernorm":
         rows, d = params["rows"], params["dim"]
         flops = 6.0 * rows * d  # sum, squared deviation, normalize+affine
-        bytes_ = 4.0 * (rows * d + 2 * d + rows * d)
+        bytes_ = 4.0 * (b * rows * 2 * d + 2 * d)
     elif kind == "affine":
         rows, d = params["rows"], params["dim"]
         flops = 2.0 * rows * d  # one multiply-add per element
-        bytes_ = 4.0 * (rows * d + 2 * d + rows * d)
+        bytes_ = 4.0 * (b * rows * 2 * d + 2 * d)
     elif kind == "globalavg":
         w, h, c = params["width"], params["height"], params["channels"]
         out = c
         flops = float(w * h * c)
-        bytes_ = 4.0 * (w * h * c + out)
+        bytes_ = 4.0 * b * (w * h * c + out)
     elif kind == "attention":
         rows, d = params["rows"], params["dim"]
         # q.k^T is rows*rows*d MACs, the weighted sum is rows*rows*d more
         flops = 4.0 * rows * rows * d + 3.0 * rows * rows
-        bytes_ = 4.0 * (3 * rows * d + rows * rows + rows * d)
+        bytes_ = 4.0 * b * (4 * rows * d + rows * rows)
     elif kind == "shuffle":
         w, h, c, r = (params["width"], params["height"], params["channels"],
                       params["upscale"])
         out = (w * r) * (h * r) * c
         flops = float(out)  # one store per output element: pure data movement
-        bytes_ = 4.0 * (w * h * c * r * r + out)
+        bytes_ = 4.0 * b * (w * h * c * r * r + out)
     elif kind == "bilinear":
         w, h, c, r = (params["width"], params["height"], params["channels"],
                       params["upscale"])
         out = (w * r) * (h * r) * c
         flops = 7.0 * out  # 4 taps read, 3 lerps produced per output element
-        bytes_ = 4.0 * (w * h * c + out)
+        bytes_ = 4.0 * b * (w * h * c + out)
     else:
         n = params["count"]
         flops = 4.0 * n
-        bytes_ = 4.0 * (2 * n)
-    return flops, bytes_
+        bytes_ = 4.0 * b * (2 * n)
+    return flops * b, bytes_
 
 
 # ---------------------------------------------------------------------------
@@ -680,6 +711,59 @@ SUITES = {
         conv(64, 64, 128, 3, 128, act="none", acc=1),
         conv(64, 64, 128, 3, 48, act="none"),
     ],
+    # Compile-time batch: the same layers over `batch` independent samples, plus a
+    # batch-1 control row so the batch index math is checked against the plain body.
+    "batch": [
+        conv(28, 28, 1, 3, 16, act="relu"),
+        conv(28, 28, 1, 3, 16, act="relu", batch=4),
+        conv(28, 28, 8, 3, 16, act="relu", batch=4),
+        conv(14, 14, 16, 3, 32, act="relu", batch=4),
+        pool(28, 28, 16, 2, batch=4),
+        pool(30, 30, 3, 3, batch=4),
+        avgpool(28, 28, 16, 2, batch=4),
+        avgpool(30, 30, 3, 3, batch=4),
+        dense(1568, 128, act="relu", batch=4),
+        dense(128, 10, act="none", batch=4),
+        dense(7, 5, act="relu", batch=4),
+        denseRows(8, 1568, 128, act="relu", batch=4),
+        softmax(10, batch=4),
+        softmax(100, batch=4),
+        softmaxRows(8, 10, batch=4),
+        embedding(1000, 64, 32, batch=4),
+        embedding(50, 7, 9, batch=4),
+        layernorm(8, 768, batch=4),
+        layernorm(4, 7, batch=4),
+        affine(32, 128, batch=4),
+        affine(8, 7, batch=4),
+        globalavg(28, 28, 16, batch=4),
+        globalavg(7, 7, 256, batch=4),
+        attention(8, 16, batch=4),
+        attention(24, 32, causal=1, batch=4),
+        shuffle(14, 14, 4, 2, batch=4),
+        shuffle(3, 3, 1, 3, batch=4),
+        bilinear(14, 14, 3, 2, batch=4),
+        bilinear(14, 14, 3, 2, acc=1, batch=4),
+        bilinear(3, 3, 1, 3, batch=4),
+        # batched graphs: a layer feeding the next one's buffer is where a macro
+        # that forgot the batch factor shows up.
+        chain(conv(28, 28, 1, 3, 16, act="relu", batch=4),
+              pool(28, 28, 16, 2, batch=4),
+              conv(14, 14, 16, 3, 32, act="relu", batch=4),
+              pool(14, 14, 32, 2, batch=4),
+              dense(1568, 128, act="relu", batch=4),
+              dense(128, 10, act="none", batch=4),
+              softmaxRows(1, 10, batch=4)),
+        chain(embedding(1000, 64, 32, batch=4),
+              layernorm(32, 64, batch=4),
+              denseRows(32, 64, 10, act="none", batch=4),
+              softmaxRows(32, 10, batch=4)),
+        chain(conv(14, 14, 3, 3, 8, act="relu", batch=4),
+              pool(14, 14, 8, 2, batch=4),
+              affine(49, 8, batch=4),
+              globalavg(7, 7, 8, batch=4),
+              dense(8, 10, act="none", batch=4),
+              softmaxRows(1, 10, batch=4)),
+    ],
 }
 def _merge(*suite_names):
     """Concatenate suites, keeping the first config for each id."""
@@ -694,7 +778,7 @@ def _merge(*suite_names):
     return merged
 
 
-SUITES["all"] = _merge("core", "stress", "edges", "chain", "upscale", "srnet")
+SUITES["all"] = _merge("core", "stress", "edges", "chain", "upscale", "srnet", "batch")
 
 
 def select_configs(suite="core", configs=None, kind=None, specFile=None):
@@ -756,6 +840,21 @@ def select_configs(suite="core", configs=None, kind=None, specFile=None):
 
 def _helper_names(spec):
     """(prefix, weightMacro, biasMacro) exactly as generateKernel.py names them."""
+    prefix, weight_macro, bias_macro = _helper_names_shape(spec)
+    batch = _batch_of(spec["params"])
+    if batch == 1:
+        return prefix, weight_macro, bias_macro
+
+    def _batch_macro(macro):
+        if macro is None:
+            return None
+        head, role, floats = macro.rsplit("_", 2)
+        return "%s_B%d_%s_%s" % (head, batch, role, floats)
+
+    return prefix + "_b%d" % batch, _batch_macro(weight_macro), _batch_macro(bias_macro)
+
+
+def _helper_names_shape(spec):
     kind = spec["kind"]
     params = spec["params"]
     if kind == "conv":
@@ -861,6 +960,9 @@ def _generator_args(spec):
                 str(params["channels"]), str(params["upscale"])]
     else:
         args = ["softmax", str(params["count"])]
+    batch = _batch_of(params)
+    if batch != 1:
+        args = args + ["--batch", str(batch)]
     return args
 
 
@@ -1015,6 +1117,21 @@ def _shape_text(spec):
     return config_id(spec).split(":", 1)[1]
 
 
+def _scalar_of(spec):
+    """Runtime float handed to the kernels: a layernorm's eps (chain: its ln layer)."""
+    if spec["kind"] != "chain":
+        return (spec.get("params") or {}).get("eps", 0.0)
+    eps = None
+    for layer in spec["layers"]:
+        if layer["kind"] != "layernorm":
+            continue
+        value = (layer.get("params") or {}).get("eps", 0.0)
+        if eps is not None and value != eps:
+            raise ValueError("chain %s has layernorm layers with different eps" % spec["id"])
+        eps = value
+    return 0.0 if eps is None else eps
+
+
 def write_manifest(configs, data_root):
     os.makedirs(WORK_DIR, exist_ok=True)
     path = os.path.join(WORK_DIR, "manifest.tsv")
@@ -1025,7 +1142,7 @@ def write_manifest(configs, data_root):
             in_floats, out_floats = config_floats(spec)
             flops, bytes_ = config_work(spec)
             data_dir = os.path.join(data_root, spec["id"].replace(":", "_"))
-            scalar = (spec.get("params") or {}).get("eps", 0.0)
+            scalar = _scalar_of(spec)
             fh.write("%s\t%s\t%s\t%d\t%d\t%.6f\t%.6f\t%d\t%d\t0\t%g\t%g\t%s\t%.9g\n"
                      % (spec["id"], spec["kind"], _shape_text(spec), in_floats, out_floats,
                         flops, bytes_, spec.get("activation", 0),
