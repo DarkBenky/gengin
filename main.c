@@ -31,7 +31,6 @@
 
 #define ACCUMULATE_STATS 1024
 
-// update render object to sim object and move camera to follow the plane
 void SimObjToRenderObj(Plane *simPlane, Object *renderObj, Camera *camera, Input *input, struct mfb_window *window) {
 	float3 forward;
 	updatePlane(simPlane, 1.0f / 60.0f, &forward);
@@ -160,13 +159,10 @@ int main() {
 	Skybox skybox;
 	LoadSkybox(&skybox, "skybox");
 
-	// two workers per core hide the row kernel's memory latency, capped at the old 32
 	int workerCount = 2 * (int)sysconf(_SC_NPROCESSORS_ONLN);
 	if (workerCount > 32) workerCount = 32;
 	if (workerCount < 1) workerCount = 1;
 
-	// queue must hold one task per row OR per column — column dispatch uses screenWidth
-	// tasks (WIDTH >= HEIGHT), so size the pool to WIDTH to avoid ring-buffer overflow
 	ThreadPool *threadPool = poolCreate(workerCount, WIDTH);
 	RayTraceTaskQueue rayTaskQueue;
 	SSRTask *ssrTasks = malloc(sizeof(SSRTask) * ((HEIGHT + 3) / 4));
