@@ -778,7 +778,7 @@ def _merge(*suite_names):
     return merged
 
 
-SUITES["all"] = _merge("core", "stress", "edges", "chain", "upscale", "srnet")
+SUITES["all"] = _merge("core", "stress", "edges", "chain", "upscale", "srnet", "batch")
 
 
 def select_configs(suite="core", configs=None, kind=None, specFile=None):

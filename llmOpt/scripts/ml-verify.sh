@@ -11,10 +11,11 @@
 # Steps, in order:
 #   1. python syntax
 #   2. tracked .cl/.h match the generator (--check-tracked)
-#   3. the torch gate on smoke/edges/chain/all (a mismatch fails the gate)
+#   3. the torch gate on smoke/edges/chain/batch/all (a mismatch fails the gate)
 #   4. the repo build
 #   5. whole-model parity (a real nn.Module vs the generated kernels)
-#   6. random-shape fuzz (ML_FUZZ_COUNT shapes per kind, default 3)
+#   6. random-shape fuzz (ML_FUZZ_COUNT shapes per kind, default 3), then a
+#      batched fuzz pass (batch sizes 1..4)
 # Speed verdicts from step 3 are printed and ignored.
 
 set -euo pipefail
@@ -35,7 +36,7 @@ step "tracked generator output"
 python3 llmOpt/ml_bench.py --check-tracked \
   || die "machineLearning/ccnKernel2d.cl + kernelGen.h are stale - refresh with --refresh-tracked"
 
-for suite in smoke edges chain all; do
+for suite in smoke edges chain batch all; do
   step "suite $suite (correctness)"
   out=$(python3 llmOpt/ml_bench.py --suite "$suite" --json) \
     || { printf '%s\n' "$out"; die "suite $suite did not run"; }
@@ -68,5 +69,9 @@ done
 step "random shapes"
 python3 machineLearning/bench/fuzz.py --count "${ML_FUZZ_COUNT:-3}" \
   || die "fuzz found a mismatching shape (the replay command is above)"
+
+step "random shapes (batched)"
+python3 machineLearning/bench/fuzz.py --count 2 --seed 777 --batch-max 4 \
+  || die "batch fuzz found a mismatching shape (the replay command is above)"
 
 printf '\n[ml-verify] OK - kernels correct on the suites, all three models and the fuzz pass\n'

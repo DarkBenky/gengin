@@ -1168,11 +1168,13 @@ def mlModelParity(model="demo", reps=10):
     return report
 
 
-def mlFuzz(kinds="", count=3, seed=12345, reps=5):
+def mlFuzz(kinds="", count=3, seed=12345, reps=5, batch_max=1):
     """Run the random-shape correctness fuzz against the generated kernels."""
     argv = ["--count", str(count), "--seed", str(seed), "--reps", str(reps)]
     if kinds:
         argv += ["--kinds", kinds]
+    if batch_max > 1:
+        argv += ["--batch-max", str(batch_max)]
     report = _mlTool("fuzz.py", argv, 3600)
     if "verdict" not in report:
         report["verdict"] = "kernel_mismatch" if report.get("failed") else "parity"
