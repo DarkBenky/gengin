@@ -304,7 +304,7 @@ def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
     fit in one block's __local, which caps the slice, and the tile's halo caps
     how few work groups are still worth having.
     """
-    if filterSize != 3 or channels % 4:
+    if filterSize < 3 or channels % 4:
         return None
     quads = channels // 4
     if quads < CONV_STAGE_QUADS_NARROW:
@@ -314,7 +314,8 @@ def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
     perItem = min(perItem, CONV_MAX_PER_ITEM)
     if quads >= CONV_TILE_OCCUPANCY_QUADS and width * height >= CONV_TILE_OCCUPANCY_PIXELS:
         perItem = min(perItem, CONV_MAX_PER_ITEM // 2)
-    tilePixels = (CONV_TILE_BLOCK_X * CONV_TILE_COLUMNS + 4) * (CONV_TILE_BLOCK_Y + 2)
+    pad = filterSize // 2
+    tilePixels = (CONV_TILE_BLOCK_X * CONV_TILE_COLUMNS + 2 * pad + 2) * (CONV_TILE_BLOCK_Y + 2 * pad)
     planeBlocks = (-(-width // (CONV_TILE_COLUMNS * CONV_TILE_BLOCK_X))
                    * -(-height // CONV_TILE_BLOCK_Y))
     # A thin filter block leaves too few groups to fill the device; a narrower
@@ -326,7 +327,7 @@ def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
             perItem = candidate
     # A full 16-filter block on a narrow tile stages its whole weight set for
     # one slice; the staged body's per-tap reads stay L1-resident and win.
-    if quads < CONV_STAGE_QUADS_MIN and perItem > CONV_MAX_PER_ITEM // 2:
+    if filterSize == 3 and quads < CONV_STAGE_QUADS_MIN and perItem > CONV_MAX_PER_ITEM // 2:
         return None
     sliceQuads = min(CONV_TILE_SLICE, quads)
     while sliceQuads and (tilePixels + perItem * filterSize * filterSize) * sliceQuads > CONV_TILE_LOCAL_MAX:
@@ -679,7 +680,7 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
     filterStride = filterSize * filterSize * channels
     quads = channels // 4
     name = kernelName(width, height, channels, filterSize, filters)
-    tileWidth = blockX * columns + 4
+    tileWidth = blockX * columns + 2 * pad + 2
     blockXCount = -(-width // (blockX * columns))
     threads = blockX * blockY
     slices = quads // sliceQuads
@@ -735,8 +736,8 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
     out.append(f"            const int p = i / {sliceQuads};")
     out.append(f"            const int col = p % {tileWidth};")
     out.append(f"            const int row = p / {tileWidth};")
-    out.append("            const int gx = x0 - 1 + col;")
-    out.append("            const int gy = y0 - 1 + row;")
+    out.append(f"            const int gx = x0 - {pad} + col;")
+    out.append(f"            const int gy = y0 - {pad} + row;")
     out.append(f"            inputLocal[q * {tilePixels} + p] = (gx >= 0 && gx < {width} && gy >= 0 && gy < {height})")
     out.append(f"                ? *(__global const float4*)(input + (gy * {width} + gx) * {channels}"
                f" + 4 * (s * {sliceQuads} + q))")
@@ -763,7 +764,7 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
             dx = i - pad
             tap = j * filterSize + i
             out.append(f"        // tap ({j}, {i})")
-            out.append(f"        {{ const int pTap = (ty + {1 + dy}) * {tileWidth} + tx * {columns} + {1 + dx};")
+            out.append(f"        {{ const int pTap = (ty + {pad + dy}) * {tileWidth} + tx * {columns} + {pad + dx};")
             out.append(f"        for (int q = 0; q < {sliceQuads}; q++)")
             out.append("        {")
             for p in range(columns):
@@ -777,25 +778,42 @@ def generateKernelTiled(width, height, channels, filterSize, filters, perItem, g
     out.append("        barrier(CLK_LOCAL_MEM_FENCE);")
     out.append("    }")
     out.append("")
+    pack = 4 if (filters % 4) == 0 and (perItem % 4) == 0 else 1
     for p in range(columns):
         storeX = "x" if p == 0 else f"x + {p}"
-        for b in range(perItem):
-            cond = "ok" if wholeGroup else f"ok && n0 + {b} < {filters}"
+        for first in range(0, perItem, pack):
+            cond = "ok" if wholeGroup else f"ok && n0 + {first} < {filters}"
             out.append(f"    if ({cond})")
             out.append("    {")
             inner = "        "
-            acc = accName(p, b)
-            out.append(f"{inner}float sum = ({acc}.x + {acc}.y) + ({acc}.z + {acc}.w) + bias[n0 + {b}];")
-            out.append("")
-            out.append(f"{inner}float value = sum;")
-            out.append(f"{inner}switch (activation)")
-            out.append(f"{inner}{{")
-            out.extend(activationCases(inner + "    "))
-            out.append(f"{inner}}}")
-            out.append("")
-            out.append(f"{inner}const int idx = (y * {width} + {storeX}) * {filters} + n0 + {b};")
-            out.append(f"{inner}output[idx] = accumulate ? output[idx] + value : value;")
+            if pack > 1:
+                out.append(f"{inner}float4 value4 = (float4)(0.0f);")
+                out.append("")
+            for b in range(first, first + pack):
+                acc = accName(p, b)
+                if pack > 1:
+                    out.append(f"{inner}{{")
+                line = f"{inner}    " if pack > 1 else inner
+                out.append(f"{line}float sum = ({acc}.x + {acc}.y) + ({acc}.z + {acc}.w) + bias[n0 + {b}];")
+                out.append("")
+                out.append(f"{line}float value = sum;")
+                out.append(f"{line}switch (activation)")
+                out.append(f"{line}{{")
+                out.extend(activationCases(line + "    "))
+                out.append(f"{line}}}")
+                out.append("")
+                if pack > 1:
+                    out.append(f"{line}value4.s{b - first} = value;")
+                    out.append(f"{inner}}}")
+                    out.append("")
+                else:
+                    out.append(f"{line}const int idx = (y * {width} + {storeX}) * {filters} + n0 + {b};")
+                    out.append(f"{line}output[idx] = accumulate ? output[idx] + value : value;")
+            if pack > 1:
+                out.append(f"{inner}const int idx = (y * {width} + {storeX}) * {filters} + n0 + {first};")
+                out.append(f"{inner}*(__global float4*)(output + idx) = accumulate ? *(__global float4*)(output + idx) + value4 : value4;")
             out.append("    }")
+            out.append("")
 
     out.append("}")
     return "\n".join(out) + "\n"
@@ -1722,8 +1740,9 @@ def denseRowsPlan(rows, inputFloats, outputFloats):
     """
     vectorized = (inputFloats % 4) == 0
     quads = inputFloats // 4
+    span = quads if vectorized else inputFloats
     lanes = 1
-    if vectorized and quads >= DENSE_GROUP_LANES:
+    if span >= DENSE_GROUP_LANES:
         lanes = DENSE_GROUP_LANES
     return vectorized, quads, lanes
 
@@ -1744,7 +1763,7 @@ def generateKernelDenseRows(rows, inputFloats, outputFloats):
     out.append(f"// rows={rows} inputFloats={inputFloats} outputFloats={outputFloats}")
     out.append(f"// dims: in {rows}x{inputFloats} -> out {rows}x{outputFloats} | weights [{outputFloats}][{inputFloats}] | bias [{outputFloats}]")
     if grouped:
-        out.append(f"// plan: float4 loads, {lanes} work items per output, __local tree reduce")
+        out.append(f"// plan: {'float4' if vectorized else 'scalar'} loads, {lanes} work items per output, __local tree reduce")
     elif vectorized:
         out.append("// plan: one work item per output element, float4 loads")
     else:
@@ -1767,12 +1786,20 @@ def generateKernelDenseRows(rows, inputFloats, outputFloats):
         out.append(f"    const int inBase = (ro / {outputFloats}) * {inputFloats};")
         out.append(f"    const int wBase = o * {inputFloats};")
         out.append("")
-        out.append("    float4 a = (float4)(0.0f);")
-        out.append(f"    for (int i = lid; i < {quads}; i += {lanes})")
-        out.append("        a += *(__global const float4*)(input + inBase + 4 * i) * *(__global const float4*)(weights + wBase + 4 * i);")
-        out.append("")
+        if vectorized:
+            out.append("    float4 a = (float4)(0.0f);")
+            out.append(f"    for (int i = lid; i < {quads}; i += {lanes})")
+            out.append("        a += *(__global const float4*)(input + inBase + 4 * i) * *(__global const float4*)(weights + wBase + 4 * i);")
+            out.append("")
+            partial = "(a.x + a.y) + (a.z + a.w)"
+        else:
+            out.append("    float s = 0.0f;")
+            out.append(f"    for (int i = lid; i < {inputFloats}; i += {lanes})")
+            out.append("        s += input[inBase + i] * weights[wBase + i];")
+            out.append("")
+            partial = "s"
         out.append(f"    __local float part[{lanes}];")
-        out.append("    part[lid] = (a.x + a.y) + (a.z + a.w);")
+        out.append(f"    part[lid] = {partial};")
         out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
         out.append(f"    for (int step = {lanes // 2}; step > 0; step >>= 1)")
         out.append("    {")
@@ -2445,10 +2472,10 @@ def generateKernelAttention(rows, dim, causal):
     """Scaled dot-product attention over one sequence: (Q, K, V) -> [rows, dim].
 
     One work group per query row.  The scores of that row are reduced twice in
-    __local (max, then the exponential sum) and the exponentiated weights are left
-    in a per-row scratch slice, because the output pass needs all of them at once
-    and recomputing a score is a full dot product.  `causal` restricts row r to
-    keys s <= r; it is a generation-time switch so the kernel carries no branch.
+    __local (max, then the exponential sum) and the exponentiated weights stay
+    in a __local slice of the row, because the output pass needs all of them at
+    once and recomputing a score is a full dot product.  `causal` restricts row r
+    to keys s <= r; it is a generation-time switch so the kernel carries no branch.
     """
     if min(rows, dim) < 1:
         raise ValueError("rows and dim must be >= 1")
@@ -2478,30 +2505,37 @@ def generateKernelAttention(rows, dim, causal):
     out.append(f"    const int r = get_global_id(0) / {lanes};")
     out.append("    const int lid = get_local_id(0);")
     out.append(f"    const int qBase = r * {dim};")
-    out.append(f"    __global float* w = scratch + r * {rows};")
+    out.append(f"    __local float w[{rows}];")
     out.append(f"    const int limit = {limit};")
     out.append("")
-    out.append("    // pass 1: scale every score into the scratch slice and keep the max")
+    out.append("    // pass 1: score every key into the local slice and keep the max")
     out.append("    float m = -INFINITY;")
     out.append("    for (int s = lid; s < limit; s += " + str(lanes) + ")")
     out.append("    {")
-    out.append(f"        float dot = 0.0f;")
-    out.append(f"        for (int d = 0; d < {dim}; d++)")
-    out.append(f"            dot += q[qBase + d] * k[s * {dim} + d];")
-    out.append(f"        const float score = dot * {scale:.9f}f;")
+    if (dim % 4) == 0:
+        out.append(f"        float4 dot4 = (float4)(0.0f);")
+        out.append(f"        for (int d = 0; d < {dim // 4}; d++)")
+        out.append(f"            dot4 += *(__global const float4*)(q + qBase + 4 * d)"
+                   f" * *(__global const float4*)(k + s * {dim} + 4 * d);")
+        out.append(f"        const float score = ((dot4.x + dot4.y) + (dot4.z + dot4.w)) * {scale:.9f}f;")
+    else:
+        out.append(f"        float dot = 0.0f;")
+        out.append(f"        for (int d = 0; d < {dim}; d++)")
+        out.append(f"            dot += q[qBase + d] * k[s * {dim} + d];")
+        out.append(f"        const float score = dot * {scale:.9f}f;")
     out.append("        w[s] = score;")
     out.append("        m = max(m, score);")
     out.append("    }")
     out.append("    part[lid] = m;")
-    out.append("    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+    out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
     if lanes > 1:
         out.append(f"    for (int step = {lanes // 2}; step > 0; step >>= 1)")
         out.append("    {")
         out.append("        if (lid < step) part[lid] = max(part[lid], part[lid + step]);")
-        out.append("        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+        out.append("        barrier(CLK_LOCAL_MEM_FENCE);")
         out.append("    }")
     out.append("    m = part[0];")
-    out.append("    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+    out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
     out.append("")
     out.append("    // pass 2: exponentiate against the max and sum for the normaliser")
     out.append("    float sum = 0.0f;")
@@ -2512,15 +2546,15 @@ def generateKernelAttention(rows, dim, causal):
     out.append("        sum += e;")
     out.append("    }")
     out.append("    part[lid] = sum;")
-    out.append("    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+    out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
     if lanes > 1:
         out.append(f"    for (int step = {lanes // 2}; step > 0; step >>= 1)")
         out.append("    {")
         out.append("        if (lid < step) part[lid] += part[lid + step];")
-        out.append("        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+        out.append("        barrier(CLK_LOCAL_MEM_FENCE);")
         out.append("    }")
     out.append("    sum = part[0];")
-    out.append("    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);")
+    out.append("    barrier(CLK_LOCAL_MEM_FENCE);")
     out.append("")
     out.append("    // pass 3: one lane per output column, weighted sum over the keys")
     out.append(f"    for (int d = lid; d < {dim}; d += {lanes})")
