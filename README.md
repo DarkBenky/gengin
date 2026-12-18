@@ -1,5 +1,11 @@
 # Tasks
 
+- [ ] add to all header files
+
+  ```c
+  #pragma once
+  ```
+
 - [ ] **Low** Test optimization
   - [ ] while we run RayTraceRowFunc we run one task where we sort BBox of object by distance we add new field dist array and order array where we store idx of Object
 

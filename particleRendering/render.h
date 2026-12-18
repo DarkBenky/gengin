@@ -1,15 +1,16 @@
-#include "sim.h"
+// TODO : rewrite this on my won this is LLM code it look ok it works but it is not mine
 
-typedef struct pixelInfo {
-	float3 Color;
-	float Opacity;
-} pixelInfo;
+#ifndef PARTICLE_RENDER_H
+#define PARTICLE_RENDER_H
 
-typedef struct Ray {
-	float3 origin;
-	float3 dir;
-} Ray;
+#include "../object/format.h"
 
-// TODO
-static pixelInfo TraceRayParticles(Ray ray, ParticleContainer *particles) {
-};
+void RenderParticles(const float3 *restrict positions, const float3 *restrict colors, const float3 *restrict size, int count,
+					 const Camera *restrict camera,
+					 float3 *restrict outColor, float *restrict outDistance, float *restrict outOpacity);
+
+void RenderParticlesAlpha(const float3 *restrict positions, const float3 *restrict colors, const float3 *restrict size, int count,
+						  const Camera *restrict camera,
+						  float3 *restrict outColor, float *restrict outDistance, float *restrict outOpacity);
+
+#endif // PARTICLE_RENDER_H
