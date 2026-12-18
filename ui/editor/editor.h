@@ -108,6 +108,14 @@ typedef struct highlightTask {
 	int *objectIdBuffer;
 } highlightTask;
 
+static inline void highlightTintPixel(float3 *restrict framebuffer, int idx) {
+	float3 color = framebuffer[idx];
+	color.x *= highlightColor.x;
+	color.y *= highlightColor.y;
+	color.z *= highlightColor.z;
+	framebuffer[idx] = color;
+}
+
 void highlightTaskFunction(void *arg) {
 	highlightTask *task = (highlightTask *)arg;
 	int rowStart = task->rowStart;
@@ -121,13 +129,7 @@ void highlightTaskFunction(void *arg) {
 		for (int col = 0; col < imageWidth; col++) {
 			int objectId = objectIdBuffer[row * imageWidth + col];
 			if (objectId == targetId) {
-				float3 color = framebuffer[row * imageWidth + col];
-				color.x *= highlightColor.x;
-				color.y *= highlightColor.y;
-				color.z *= highlightColor.z;
-				// named apart from the loop counter: shadowing it indexed the
-				// framebuffer by the packed color value
-				framebuffer[row * imageWidth + col] = color;
+				highlightTintPixel(framebuffer, row * imageWidth + col);
 			}
 		}
 	}
@@ -158,21 +160,13 @@ void highlightTaskFunctionV2(void *arg) {
 				int i = __builtin_ctz(mask);
 				mask &= mask - 1;
 				int idx = base + col + i;
-				float3 c = framebuffer[idx];
-				c.x *= highlightColor.x;
-				c.y *= highlightColor.y;
-				c.z *= highlightColor.z;
-				framebuffer[idx] = c;
+				highlightTintPixel(framebuffer, idx);
 			}
 		}
 		for (; col < imageWidth; col++) { // tail
 			int idx = base + col;
 			if (objectIdBuffer[idx] == targetId) {
-				float3 c = framebuffer[idx];
-				c.x *= highlightColor.x;
-				c.y *= highlightColor.y;
-				c.z *= highlightColor.z;
-				framebuffer[idx] = c;
+				highlightTintPixel(framebuffer, idx);
 			}
 		}
 	}
@@ -191,11 +185,7 @@ static inline void highlightEdgePixel(float3 *restrict framebuffer, const int *r
 	if (edge) {
 		framebuffer[idx] = (float3){1.0f, 1.0f, 1.0f};
 	} else {
-		float3 color = framebuffer[idx];
-		color.x *= highlightColor.x;
-		color.y *= highlightColor.y;
-		color.z *= highlightColor.z;
-		framebuffer[idx] = color;
+		highlightTintPixel(framebuffer, idx);
 	}
 }
 
