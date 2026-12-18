@@ -18,20 +18,25 @@ static int writeF3(FILE *f, float3 v) {
 	return fwrite(a, sizeof(float), 3, f) == 3;
 }
 
+#define SURFACE_SCALAR_FIELDS(X) \
+	X(rotationAngle)             \
+	X(rotationRate)              \
+	X(maxRotationAngle)          \
+	X(minRotationAngle)          \
+	X(surfaceArea)               \
+	X(liftCoefficient)           \
+	X(dragCoefficient)           \
+	X(aspectRatio)               \
+	X(efficiency)                \
+	X(stallAngle)                \
+	X(camber)
+
 static int readSurface(FILE *f, Surface *s) {
 	if (!readF3(f, &s->relativePos)) return 0;
 	if (!readF3(f, &s->rotationAxis)) return 0;
-	if (fread(&s->rotationAngle, sizeof(float), 1, f) != 1) return 0;
-	if (fread(&s->rotationRate, sizeof(float), 1, f) != 1) return 0;
-	if (fread(&s->maxRotationAngle, sizeof(float), 1, f) != 1) return 0;
-	if (fread(&s->minRotationAngle, sizeof(float), 1, f) != 1) return 0;
-	if (fread(&s->surfaceArea, sizeof(float), 1, f) != 1) return 0;
-	if (fread(&s->liftCoefficient, sizeof(float), 1, f) != 1) return 0;
-	if (fread(&s->dragCoefficient, sizeof(float), 1, f) != 1) return 0;
-	if (fread(&s->aspectRatio, sizeof(float), 1, f) != 1) return 0;
-	if (fread(&s->efficiency, sizeof(float), 1, f) != 1) return 0;
-	if (fread(&s->stallAngle, sizeof(float), 1, f) != 1) return 0;
-	if (fread(&s->camber, sizeof(float), 1, f) != 1) return 0;
+#define READ_FIELD(name) if (fread(&s->name, sizeof(float), 1, f) != 1) return 0;
+	SURFACE_SCALAR_FIELDS(READ_FIELD)
+#undef READ_FIELD
 	uint8 active;
 	if (fread(&active, 1, 1, f) != 1) return 0;
 	s->active = (bool)active;
@@ -42,17 +47,9 @@ static int readSurface(FILE *f, Surface *s) {
 static int writeSurface(FILE *f, const Surface *s) {
 	if (!writeF3(f, s->relativePos)) return 0;
 	if (!writeF3(f, s->rotationAxis)) return 0;
-	if (fwrite(&s->rotationAngle, sizeof(float), 1, f) != 1) return 0;
-	if (fwrite(&s->rotationRate, sizeof(float), 1, f) != 1) return 0;
-	if (fwrite(&s->maxRotationAngle, sizeof(float), 1, f) != 1) return 0;
-	if (fwrite(&s->minRotationAngle, sizeof(float), 1, f) != 1) return 0;
-	if (fwrite(&s->surfaceArea, sizeof(float), 1, f) != 1) return 0;
-	if (fwrite(&s->liftCoefficient, sizeof(float), 1, f) != 1) return 0;
-	if (fwrite(&s->dragCoefficient, sizeof(float), 1, f) != 1) return 0;
-	if (fwrite(&s->aspectRatio, sizeof(float), 1, f) != 1) return 0;
-	if (fwrite(&s->efficiency, sizeof(float), 1, f) != 1) return 0;
-	if (fwrite(&s->stallAngle, sizeof(float), 1, f) != 1) return 0;
-	if (fwrite(&s->camber, sizeof(float), 1, f) != 1) return 0;
+#define WRITE_FIELD(name) if (fwrite(&s->name, sizeof(float), 1, f) != 1) return 0;
+	SURFACE_SCALAR_FIELDS(WRITE_FIELD)
+#undef WRITE_FIELD
 	uint8 active = (uint8)s->active;
 	return fwrite(&active, 1, 1, f) == 1;
 }
