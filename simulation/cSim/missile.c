@@ -163,7 +163,6 @@ int missileStep(Missile *m, float3 targetPosition, float3 targetVelocity, float 
 	float structLimit = m->spec.maxG * 9.81f;
 	if (accelMag > structLimit && accelMag > 1e-6f) {
 		accel = Float3_Scale(accel, structLimit / accelMag);
-		accelMag = structLimit;
 	}
 
 	// Profile/wave drag + fin-induced drag, priced in fin-area terms.
