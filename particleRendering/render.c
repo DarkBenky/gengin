@@ -47,6 +47,7 @@ static inline void renderParticlesCore(const float3 *restrict positions, const f
 		const float hz = 0.5f * size[i].z;
 
 		float xmin = 1e30f, xmax = -1e30f, ymin = 1e30f, ymax = -1e30f;
+		bool behind = false;
 		for (int c = 0; c < 8; c++) {
 			const float qx = positions[i].x + (c & 1 ? hx : -hx) - camPos.x;
 			const float qy = positions[i].y + (c & 2 ? hy : -hy) - camPos.y;
@@ -54,25 +55,36 @@ static inline void renderParticlesCore(const float3 *restrict positions, const f
 
 			const float A = qx * fwd.x + qy * fwd.y + qz * fwd.z;
 			if (A <= 1e-3f) {
-				xmin = 1.0f; // sentinel: skip this particle
+				behind = true;
 				break;
 			}
 			const float invA = 1.0f / A;
 			const float ndcX = (qx * rgt.x + qy * rgt.y + qz * rgt.z) * invA / aspectFov;
 			const float ndcY = (qx * up_.x + qy * up_.y + qz * up_.z) * invA * invFov;
-			const float sx = (ndcX + 1.0f) * halfW;
-			const float sy = (1.0f - ndcY) * halfH;
+			const float sx = (ndcX + 1.0f) * halfW - 0.5f;
+			const float sy = (1.0f - ndcY) * halfH - 0.5f;
 			if (sx < xmin) xmin = sx;
 			if (sx > xmax) xmax = sx;
 			if (sy < ymin) ymin = sy;
 			if (sy > ymax) ymax = sy;
 		}
-		if (xmin > xmax || ymin > ymax) continue; // behind-camera sentinel or degenerate box
+		if (behind) continue;
 
-		const int x0 = (int)floorf(xmin);
-		const int x1 = (int)ceilf(xmax);
-		const int y0 = (int)floorf(ymin);
-		const int y1 = (int)ceilf(ymax);
+		// same pre-cast clamp as rayProjectAABBRect: huge coordinates would overflow the int cast
+		if (xmin < -2.0f) xmin = -2.0f;
+		if (xmin > (float)width + 2.0f) xmin = (float)width + 2.0f;
+		if (xmax < -2.0f) xmax = -2.0f;
+		if (xmax > (float)width + 2.0f) xmax = (float)width + 2.0f;
+		if (ymin < -2.0f) ymin = -2.0f;
+		if (ymin > (float)height + 2.0f) ymin = (float)height + 2.0f;
+		if (ymax < -2.0f) ymax = -2.0f;
+		if (ymax > (float)height + 2.0f) ymax = (float)height + 2.0f;
+
+		const int x0 = (int)ceilf(xmin);
+		const int x1 = (int)floorf(xmax);
+		const int y0 = (int)ceilf(ymin);
+		const int y1 = (int)floorf(ymax);
+		if (x0 > x1 || y0 > y1) continue;
 		if (x1 < 0 || y1 < 0 || x0 >= width || y0 >= height) continue;
 
 		const float cr = colors[i].x;
