@@ -2,7 +2,7 @@ import socket
 import struct
 import time
 
-PORT = 8080
+PORT = 8081
 ADDRESS = "localhost"
 
 # Object layout (matches C struct, little-endian):
@@ -23,10 +23,14 @@ def pack_object(id, timestamp, pos, rot, scale):
     )
 
 def unpack_objects(data):
-    count = len(data) // OBJECT_SIZE
+    if len(data) < 4:
+        return []
+    count = int.from_bytes(data[:4], "little")
     objects = []
     for i in range(count):
-        chunk = data[i * OBJECT_SIZE:(i + 1) * OBJECT_SIZE]
+        chunk = data[4 + i * OBJECT_SIZE:4 + (i + 1) * OBJECT_SIZE]
+        if len(chunk) < OBJECT_SIZE:
+            break
         fields = struct.unpack(OBJECT_FMT, chunk)
         objects.append({
             "id": fields[0], "ts": fields[1],
@@ -34,11 +38,24 @@ def unpack_objects(data):
         })
     return objects
 
+def recv_exact(sock, size):
+    chunks = []
+    while size > 0:
+        chunk = sock.recv(size)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        size -= len(chunk)
+    return b"".join(chunks)
+
 def send_raw(sock, type_byte, payload=b""):
     data = bytes([type_byte]) + payload
     sock.sendall(len(data).to_bytes(4, "little") + data)
-    size = int.from_bytes(sock.recv(4), "little")
-    return sock.recv(size)
+    header = recv_exact(sock, 4)
+    if len(header) < 4:
+        return b""
+    size = int.from_bytes(header, "little")
+    return recv_exact(sock, size)
 
 def connect():
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
