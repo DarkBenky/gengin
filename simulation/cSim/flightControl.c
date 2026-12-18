@@ -416,6 +416,53 @@ static float evaluateLossV2PlusTuned2Manoeuver(const Controller *ctrl, float val
 	return loss;
 }
 
+static float evaluateLossV2PlusTuned2Terminal(const Controller *ctrl, float values[3], float3 target, float3 targetVel, float deltaTime) {
+	Plane simPlane = ctrl->plane;
+
+	planeSetRudder01(&simPlane, values[0]);
+	planeSetElevator01(&simPlane, values[1]);
+	planeSetAileron01(&simPlane, values[2]);
+
+	const int terminalSteps = ctrl->LookaheadSteps * 2;
+	const float simDeltaTime = deltaTime * 2.25f * 0.5f;
+
+	float currentDist = distanceToTarget(&ctrl->plane, target);
+	float minDist = currentDist;
+	float runningAlignment = 0.0f;
+	float runningAlignVel = 0.0f;
+	float3 predictedTarget = target;
+
+	for (int step = 0; step < terminalSteps; step++) {
+		updatePlane(&simPlane, simDeltaTime, NULL);
+		float3 targetStepVel = Float3_Add(targetVel, Float3_Scale(ctrl->targetAccel, (float)(step + 1) * simDeltaTime));
+		predictedTarget = Float3_Add(predictedTarget, Float3_Scale(targetStepVel, simDeltaTime));
+		runningAlignment += alignmentLoss(&simPlane, predictedTarget);
+		runningAlignVel += alignmentLossVelocity(&simPlane, predictedTarget);
+		float d = distanceToTarget(&simPlane, predictedTarget);
+		if (d < minDist) minDist = d;
+	}
+
+	float finalAlignment = alignmentLoss(&simPlane, predictedTarget);
+	float finalAlignVel = alignmentLossVelocity(&simPlane, predictedTarget);
+	float alignVelChord = Float3_Length(Float3_Sub(Float3_Normalize(simPlane.velocity), Float3_Normalize(Float3_Sub(target, simPlane.position))));
+	float terminalMiss = flightPathMissDistance(simPlane.velocity, Float3_Sub(predictedTarget, simPlane.position));
+	terminalMiss = fminf(terminalMiss, TERMINAL_MISS_RANGE_FRACTION * currentDist);
+	float extendedMiss = extendedFlightPathMiss(&ctrl->plane, &simPlane, predictedTarget, targetVel, Float3_Length(ctrl->targetVelocity), simDeltaTime, terminalSteps);
+
+	float distImprovement = (minDist - currentDist) * 1.10f;
+
+	float alignWeight = 1.0f + 1.5f / (1.0f + currentDist * 0.0065f);
+
+	float effort = 3.0f * fabsf(values[0] - 0.5f) + 1.5f * fabsf(values[1] - 0.5f) + 1.5f * fabsf(values[2] - 0.5f);
+	if (!ctrl->targetMoved)
+		effort += STATIONARY_PULL_SURCHARGE * fabsf(values[1] - 0.5f);
+	float surfaceMargin = surfaceMarginCharge(values[0]) + surfaceMarginCharge(values[1]) + surfaceMarginCharge(values[2]);
+
+	float loss = (finalAlignment + finalAlignVel) * alignWeight + ((runningAlignment / (float)terminalSteps) * alignWeight + (runningAlignVel / (float)terminalSteps) * alignWeight) + distImprovement + effort + alignVelChord + 0.2f * TERMINAL_MISS_WEIGHT * terminalMiss + EXT_MISS_WEIGHT * extendedMiss + surfaceMargin;
+
+	return loss;
+}
+
 typedef float (*ControllerLossFn)(const Controller *ctrl, float values[3], float3 target, float3 targetVel, float deltaTime);
 
 // TODO: test idea to change look ahead based on change of angle of loss
@@ -452,7 +499,8 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 		float terminalLead = TARGET_LEAD_GAIN + (1.0f - TARGET_LEAD_GAIN) * (1.0f - rangeToTarget / TERMINAL_LEAD_RANGE);
 		targetVel = Float3_Scale(ctrl->targetVelocity, terminalLead);
 	}
-	ControllerLossFn lossFn = Float3_Length(ctrl->targetAccel) > TARGET_MANOEUVER_ACCEL ? evaluateLossV2PlusTuned2Manoeuver : evaluateLossV2PlusTuned2;
+	float rolloutReach = Float3_Length(ctrl->plane.velocity) * deltaTime * 2.25f * (float)ctrl->LookaheadSteps;
+	ControllerLossFn lossFn = Float3_Length(ctrl->targetAccel) > TARGET_MANOEUVER_ACCEL ? evaluateLossV2PlusTuned2Manoeuver : (ctrl->targetMoved && rangeToTarget < rolloutReach ? evaluateLossV2PlusTuned2Terminal : evaluateLossV2PlusTuned2);
 
 	float values[3]; // yaw, pitch, roll
 	bankToTurnSeed(ctrl, target, ctrl->targetVelocity, values);
