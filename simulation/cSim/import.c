@@ -18,6 +18,19 @@ static int writeF3(FILE *f, float3 v) {
 	return fwrite(a, sizeof(float), 3, f) == 3;
 }
 
+#define PLANE_SURFACE_FIELDS(X) \
+	X(leftWing)                 \
+	X(rightWing)                \
+	X(verticalStabilizer)       \
+	X(horizontalStabilizer)     \
+	X(leftAileron)              \
+	X(rightAileron)             \
+	X(rudder)                   \
+	X(leftFlap)                 \
+	X(rightFlap)                \
+	X(leftElevator)             \
+	X(rightElevator)
+
 #define SURFACE_SCALAR_FIELDS(X) \
 	X(rotationAngle)             \
 	X(rotationRate)              \
@@ -78,20 +91,12 @@ int loadPlaneBin(Plane *plane, const char *path, float3 forward, float3 position
 		return 3;
 	}
 
+#define SURFACE_PTR(name) &plane->name,
 	Surface *surfaces[] = {
-		&plane->leftWing,
-		&plane->rightWing,
-		&plane->verticalStabilizer,
-		&plane->horizontalStabilizer,
-		&plane->leftAileron,
-		&plane->rightAileron,
-		&plane->rudder,
-		&plane->leftFlap,
-		&plane->rightFlap,
-		&plane->leftElevator,
-		&plane->rightElevator,
+		PLANE_SURFACE_FIELDS(SURFACE_PTR)
 	};
-	for (int i = 0; i < 11; i++) {
+#undef SURFACE_PTR
+	for (int i = 0; i < (int)(sizeof(surfaces) / sizeof(surfaces[0])); i++) {
 		if (!readSurface(f, surfaces[i])) {
 			fclose(f);
 			return 4;
@@ -161,20 +166,12 @@ int savePlaneBin(const Plane *plane, const char *path) {
 		return 3;
 	}
 
+#define SURFACE_PTR(name) &plane->name,
 	const Surface *surfaces[] = {
-		&plane->leftWing,
-		&plane->rightWing,
-		&plane->verticalStabilizer,
-		&plane->horizontalStabilizer,
-		&plane->leftAileron,
-		&plane->rightAileron,
-		&plane->rudder,
-		&plane->leftFlap,
-		&plane->rightFlap,
-		&plane->leftElevator,
-		&plane->rightElevator,
+		PLANE_SURFACE_FIELDS(SURFACE_PTR)
 	};
-	for (int i = 0; i < 11; i++) {
+#undef SURFACE_PTR
+	for (int i = 0; i < (int)(sizeof(surfaces) / sizeof(surfaces[0])); i++) {
 		if (!writeSurface(f, surfaces[i])) {
 			fclose(f);
 			return 4;
