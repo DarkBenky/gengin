@@ -194,10 +194,12 @@ static inline void Defer_Run(DeferCall *call) {
 	if (call->fn) call->fn(call->arg);
 }
 
-// defer(fclose, file) runs the call when the enclosing scope exits, returns included
+// defer(free, ptr) runs the call when the enclosing scope exits, returns included
 #define Defer_Cat(a, b) Defer_Cat_(a, b)
 #define Defer_Cat_(a, b) a##b
-#define defer(fn, arg) __attribute__((cleanup(Defer_Run))) DeferCall \
+#define defer(fn, arg) _Static_assert(__builtin_types_compatible_p(__typeof__(&(fn)), void (*)(void *)) || \
+	__builtin_types_compatible_p(__typeof__((fn)), void (*)(void *)), "defer callback must be void (*)(void *)"); \
+	__attribute__((cleanup(Defer_Run))) DeferCall \
 	Defer_Cat(deferCall_, __COUNTER__) = {(void (*)(void *))(fn), (void *)(arg)}
 
 #endif // FORMAT_H
