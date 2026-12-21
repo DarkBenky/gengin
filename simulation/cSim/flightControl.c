@@ -403,8 +403,15 @@ static float evaluateLossV2PlusTuned2Manoeuver(const Controller *ctrl, float val
 	terminalMiss = fminf(terminalMiss, TERMINAL_MISS_RANGE_FRACTION * currentDist);
 	float extendedMiss = extendedFlightPathMiss(&ctrl->plane, &simPlane, predictedTarget, targetVel, Float3_Length(ctrl->targetVelocity), simDeltaTime, ctrl->LookaheadSteps);
 
+	// Inside rollout reach a sustained manoeuvre is scored by closest approach;
+	// the endpoint terms penalise flying through the target.
+	float rolloutReach = Float3_Length(ctrl->plane.velocity) * simDeltaTime * (float)ctrl->LookaheadSteps;
 	float distImprovement = (finalDist - currentDist) * 0.45f + (minDist - currentDist) * 1.10f;
 	float overshootTerm = (finalDist - minDist) * 1.0f;
+	if (ctrl->manoeuvreFrames >= 2 && currentDist < rolloutReach) {
+		distImprovement = (minDist - currentDist) * 1.10f;
+		overshootTerm = 0.0f;
+	}
 
 	float alignWeight = 1.0f + 1.5f / (1.0f + currentDist * 0.0065f);
 
