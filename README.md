@@ -1,5 +1,6 @@
 # Tasks
 
+- [ ] Current optimalization loop optimize for getting missile point to target this has issue that missile dont tries to loft for far targets
 - [ ] add to all header files
 
   ```c
