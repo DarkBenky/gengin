@@ -645,8 +645,16 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 #define MISSILE_APN_LEAD 0.5f
 #define MISSILE_APN_LEAD_FIN 0.8f
 
+static float3 missileGuidanceAccelPrepared(float3 velocity, float3 targetVelocity, float3 targetAccel, float pnGain, int finOnly, float3 rel, float range, float speed);
+
 // PN accel command mapped to fin deflections via the plant's per-deflection authority.
 MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targetPosition, float3 targetVelocity, float deltaTime) {
+	MissileMotion motion;
+	missilePrepareMotion(missile, targetPosition, &motion);
+	return getControllerOutputMissilePrepared(missile, targetVelocity, deltaTime, &motion);
+}
+
+MissileControllerOutput getControllerOutputMissilePrepared(Missile *missile, float3 targetVelocity, float deltaTime, const MissileMotion *motion) {
 	if (missile->targetTrackValid && deltaTime > 1e-6f) {
 		missile->targetAccel = Float3_Scale(Float3_Sub(targetVelocity, missile->prevTargetVel), 1.0f / deltaTime);
 	} else {
@@ -659,14 +667,13 @@ MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targ
 	}
 	missile->prevTargetVel = targetVelocity;
 
-	float3 accelCmd = missileGuidanceAccel(missile->position, missile->velocity, targetPosition, targetVelocity, missile->targetAccel, missile->spec.pnGain, missile->spec.tvcMaxDeg < 1e-3f);
+	float3 accelCmd = missileGuidanceAccelPrepared(missile->velocity, targetVelocity, missile->targetAccel, missile->spec.pnGain, missile->spec.tvcMaxDeg < 1e-3f, motion->rel, motion->range, motion->speed);
 
-	float3 fwd = Float3_Normalize(missile->velocity);
-	float3 rightRaw = Float3_Cross(fwd, (float3){0.0f, 1.0f, 0.0f, 0.0f});
-	float3 right = (Float3_Length(rightRaw) < 1e-4f) ? (float3){1.0f, 0.0f, 0.0f, 0.0f} : Float3_Normalize(rightRaw);
-	float3 up = Float3_Normalize(Float3_Cross(right, fwd));
+	float3 fwd = motion->fwd;
+	float3 right = motion->right;
+	float3 up = motion->up;
 
-	float authority = missileFinAccelPerDeflection(missile);
+	float authority = missileFinAccelPerDeflectionPrepared(missile, motion);
 	float tvcAuthority = 0.0f;
 	if (missile->fuelLeft > 0.0f && missile->stage < missile->spec.stageCount) {
 		float thrust = missile->spec.stages[missile->stage].thrust;
@@ -689,14 +696,14 @@ MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targ
 	// with the angle taken from an asin series so the boost path adds no libm call.
 	float3 turnCmd = {0.0f, 0.0f, 0.0f, 0.0f};
 	if (tvcAuthority > 1e-3f) {
-		float3 rel = Float3_Sub(targetPosition, missile->position);
-		float3 los = Float3_Scale(rel, 1.0f / fmaxf(Float3_Length(rel), 1e-3f));
+		float3 rel = motion->rel;
+		float3 los = Float3_Scale(rel, 1.0f / fmaxf(motion->range, 1e-3f));
 		float3 perp = Float3_Sub(los, Float3_Scale(fwd, Float3_Dot(fwd, los)));
 		float perpLen = Float3_Length(perp);
 		float offBoresight = perpLen + perpLen * perpLen * perpLen * (0.1666667f + 0.075f * perpLen * perpLen);
 		if (perpLen > 1e-4f && offBoresight > MISSILE_TVC_TURN_MIN_ANGLE) {
 			float turnWeight = fminf(1.0f, (offBoresight - MISSILE_TVC_TURN_MIN_ANGLE) / MISSILE_TVC_TURN_FADE_ANGLE);
-			float turnAccel = turnWeight * Float3_Length(missile->velocity) * offBoresight / MISSILE_TVC_TURN_TIME;
+			float turnAccel = turnWeight * motion->speed * offBoresight / MISSILE_TVC_TURN_TIME;
 			turnCmd = Float3_Scale(perp, turnAccel / perpLen);
 		}
 	}
@@ -731,6 +738,10 @@ float3 missileGuidanceAccel(float3 position, float3 velocity, float3 targetPosit
 	float3 rel = Float3_Sub(targetPosition, position);
 	float range = Float3_Length(rel);
 	float speed = Float3_Length(velocity);
+	return missileGuidanceAccelPrepared(velocity, targetVelocity, targetAccel, pnGain, finOnly, rel, range, speed);
+}
+
+static float3 missileGuidanceAccelPrepared(float3 velocity, float3 targetVelocity, float3 targetAccel, float pnGain, int finOnly, float3 rel, float range, float speed) {
 	if (range < 1e-3f || speed < 1e-3f) {
 		return (float3){0.0f, 0.0f, 0.0f, 0.0f};
 	}

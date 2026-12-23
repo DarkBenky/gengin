@@ -43,13 +43,32 @@ static float missileBurnTime(const MissileSpec *spec) {
 	return total > 0.0f ? total : 1.0f;
 }
 
+static float missileFinAccelPerDeflectionFrom(const Missile *m, float density, float speed) {
+	float mass = m->spec.emptyMass + m->fuelLeft;
+	float areaDeg = m->spec.frontArea * m->spec.frontMaxDeg + m->spec.backArea * m->spec.backMaxDeg;
+	return 0.5f * density * speed * speed * m->spec.cnAlpha * 0.01745f * areaDeg / mass;
+}
+
 float missileFinAccelPerDeflection(const Missile *m) {
 	float density, speedOfSound;
 	missileAtmosphere(m->position.y, &density, &speedOfSound);
 	float speed = Float3_Length(m->velocity);
-	float mass = m->spec.emptyMass + m->fuelLeft;
-	float areaDeg = m->spec.frontArea * m->spec.frontMaxDeg + m->spec.backArea * m->spec.backMaxDeg;
-	return 0.5f * density * speed * speed * m->spec.cnAlpha * 0.01745f * areaDeg / mass;
+	return missileFinAccelPerDeflectionFrom(m, density, speed);
+}
+
+float missileFinAccelPerDeflectionPrepared(const Missile *m, const MissileMotion *motion) {
+	return missileFinAccelPerDeflectionFrom(m, motion->airDensity, motion->speed);
+}
+
+void missilePrepareMotion(const Missile *m, float3 targetPosition, MissileMotion *out) {
+	out->rel = Float3_Sub(targetPosition, m->position);
+	out->range = Float3_Length(out->rel);
+	out->speed = Float3_Length(m->velocity);
+	out->fwd = Float3_Normalize(m->velocity);
+	float3 rightRaw = Float3_Cross(out->fwd, (float3){0.0f, 1.0f, 0.0f, 0.0f});
+	out->right = (Float3_Length(rightRaw) < 1e-4f) ? (float3){1.0f, 0.0f, 0.0f, 0.0f} : Float3_Normalize(rightRaw);
+	out->up = Float3_Normalize(Float3_Cross(out->right, out->fwd));
+	missileAtmosphere(m->position.y, &out->airDensity, &out->speedOfSound);
 }
 
 static float slewTo(float current, float target, float maxStep) {
@@ -79,26 +98,37 @@ int missileLoadBin(Missile *m, const char *path, float3 position, float3 velocit
 	return 0;
 }
 
-int missileUpdate(Missile *m, float3 targetPosition, float3 targetVelocity, float deltaTime) {
-	if (m->phase == MISSILE_DEAD) return 0;
-	missileFlightControl(m, targetPosition, targetVelocity, deltaTime);
-	return missileStep(m, targetPosition, targetVelocity, deltaTime);
+static void missileApplyControllerOutput(Missile *m, MissileControllerOutput out) {
+	missileSetFrontPitch01(m, out.FrontPitch);
+	missileSetFrontYaw01(m, out.FrontYaw);
+	missileSetBackPitch01(m, out.BackPitch);
+	missileSetBackYaw01(m, out.BackYaw);
+	missileSetThrustPitch01(m, out.ThrustPitch);
+	missileSetThrustYaw01(m, out.ThrustYaw);
 }
 
-int missileStep(Missile *m, float3 targetPosition, float3 targetVelocity, float deltaTime) {
-	if (m->phase == MISSILE_DEAD) return 0;
+static int missileStepPrepared(Missile *m, float deltaTime, const MissileMotion *motion);
 
+int missileUpdate(Missile *m, float3 targetPosition, float3 targetVelocity, float deltaTime) {
+	if (m->phase == MISSILE_DEAD) return 0;
+	MissileMotion motion;
+	missilePrepareMotion(m, targetPosition, &motion);
+	missileApplyControllerOutput(m, getControllerOutputMissilePrepared(m, targetVelocity, deltaTime, &motion));
+	return missileStepPrepared(m, deltaTime, &motion);
+}
+
+static int missileStepPrepared(Missile *m, float deltaTime, const MissileMotion *motion) {
 	m->timeAlive += deltaTime;
 
-	float3 rel = Float3_Sub(targetPosition, m->position);
-	float range = Float3_Length(rel);
+	float3 rel = motion->rel;
+	float range = motion->range;
 	if (range <= m->spec.fuseRadius) {
 		m->hit = 1;
 		m->phase = MISSILE_DEAD;
 		return 0;
 	}
 
-	float speed = Float3_Length(m->velocity);
+	float speed = motion->speed;
 	if (m->timeAlive >= m->spec.lifetime || speed < MISSILE_MIN_SPEED) {
 		m->phase = MISSILE_DEAD;
 		return 0;
@@ -130,16 +160,12 @@ int missileStep(Missile *m, float3 targetPosition, float3 targetVelocity, float 
 	float mass = m->spec.emptyMass + m->fuelLeft;
 
 	// Fin force = q * area * CL per axis; both surfaces command nose-up positive.
-	float3 fwd = Float3_Normalize(m->velocity);
-	float3 rightRaw = Float3_Cross(fwd, (float3){0.0f, 1.0f, 0.0f, 0.0f});
-	float3 right = (Float3_Length(rightRaw) < 1e-4f)
-					   ? (float3){1.0f, 0.0f, 0.0f, 0.0f}
-					   : Float3_Normalize(rightRaw);
-	float3 up = Float3_Normalize(Float3_Cross(right, fwd));
+	float3 fwd = motion->fwd;
+	float3 right = motion->right;
+	float3 up = motion->up;
 
-	float altitude = m->position.y;
-	float airDensity, speedOfSound;
-	missileAtmosphere(altitude, &airDensity, &speedOfSound);
+	float airDensity = motion->airDensity;
+	float speedOfSound = motion->speedOfSound;
 	float q = 0.5f * airDensity * speed * speed;
 	float mach = speed / (speedOfSound + 1e-6f);
 
@@ -181,12 +207,13 @@ int missileStep(Missile *m, float3 targetPosition, float3 targetVelocity, float 
 	return 1;
 }
 
+int missileStep(Missile *m, float3 targetPosition, float3 targetVelocity, float deltaTime) {
+	if (m->phase == MISSILE_DEAD) return 0;
+	MissileMotion motion;
+	missilePrepareMotion(m, targetPosition, &motion);
+	return missileStepPrepared(m, deltaTime, &motion);
+}
+
 void missileFlightControl(Missile *m, float3 targetPosition, float3 targetVelocity, float deltaTime) {
-	MissileControllerOutput out = getControllerOutputMissile(m, targetPosition, targetVelocity, deltaTime);
-	missileSetFrontPitch01(m, out.FrontPitch);
-	missileSetFrontYaw01(m, out.FrontYaw);
-	missileSetBackPitch01(m, out.BackPitch);
-	missileSetBackYaw01(m, out.BackYaw);
-	missileSetThrustPitch01(m, out.ThrustPitch);
-	missileSetThrustYaw01(m, out.ThrustYaw);
+	missileApplyControllerOutput(m, getControllerOutputMissile(m, targetPosition, targetVelocity, deltaTime));
 }

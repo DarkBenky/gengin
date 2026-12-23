@@ -44,8 +44,21 @@ typedef struct {
 	int targetTrackValid;
 } Missile;
 
+typedef struct {
+	float3 fwd;
+	float3 right;
+	float3 up;
+	float3 rel;
+	float range;
+	float speed;
+	float airDensity;
+	float speedOfSound;
+} MissileMotion;
+
 // Returns 0 on success.
 int missileLoadBin(Missile *m, const char *path, float3 position, float3 velocity);
+
+void missilePrepareMotion(const Missile *m, float3 targetPosition, MissileMotion *out);
 
 // Controller plus physics; returns 1 while the missile is flying.
 int missileUpdate(Missile *m, float3 targetPosition, float3 targetVelocity, float deltaTime);
@@ -55,6 +68,7 @@ int missileStep(Missile *m, float3 targetPosition, float3 targetVelocity, float 
 
 // Fin lateral accel per unit deflection at the current dynamic pressure.
 float missileFinAccelPerDeflection(const Missile *m);
+float missileFinAccelPerDeflectionPrepared(const Missile *m, const MissileMotion *motion);
 
 #define MISSILE_LIFETIME 60.0f
 
