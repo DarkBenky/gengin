@@ -461,7 +461,7 @@ static float evaluateLossV2PlusTuned2Terminal(const Controller *ctrl, float valu
 		effort += STATIONARY_PULL_SURCHARGE * fabsf(values[1] - 0.5f);
 	float surfaceMargin = surfaceMarginCharge(values[0]) + surfaceMarginCharge(values[1]) + surfaceMarginCharge(values[2]);
 
-	float loss = (finalAlignment + finalAlignVel) * alignWeight + ((runningAlignment / (float)terminalSteps) * alignWeight + (runningAlignVel / (float)terminalSteps) * alignWeight) + distImprovement + effort + alignVelChord + 0.2f * TERMINAL_MISS_WEIGHT * terminalMiss + EXT_MISS_WEIGHT * extendedMiss + surfaceMargin;
+	float loss = (finalAlignment + finalAlignVel) * alignWeight + ((runningAlignment / (float)terminalSteps) * alignWeight + (runningAlignVel / (float)terminalSteps) * alignWeight) + distImprovement + effort + alignVelChord + TERMINAL_MISS_WEIGHT * terminalMiss + EXT_MISS_WEIGHT * extendedMiss + surfaceMargin;
 
 	return loss;
 }
@@ -473,10 +473,11 @@ typedef float (*ControllerLossFn)(const Controller *ctrl, float values[3], float
 
 static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, float deltaTime, float *momentum, float *prevLoss, int maxIterations) {
 	ControllerOutput output = {0};
+	float targetSpeed = 0.0f;
 
 	if (ctrl->hasPrevTarget && deltaTime > 1e-6f) {
 		float3 velocity = Float3_Scale(Float3_Sub(target, ctrl->prevTarget), 1.0f / deltaTime);
-		float targetSpeed = Float3_Length(velocity);
+		targetSpeed = Float3_Length(velocity);
 		if (ctrl->hasPrevTarget > 1) {
 			ctrl->targetAccel = Float3_Scale(Float3_Sub(velocity, ctrl->targetVelocity), 1.0f / deltaTime);
 			ctrl->targetMoved = ctrl->targetMoved || targetSpeed > STATIONARY_TARGET_SPEED;
@@ -511,7 +512,7 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 	float rolloutReach = Float3_Length(ctrl->plane.velocity) * deltaTime * 2.25f * (float)ctrl->LookaheadSteps;
 	ControllerLossFn lossFn = (Float3_Length(ctrl->targetAccel) > TARGET_MANOEUVER_ACCEL || ctrl->manoeuvreHold > 0)
 								  ? evaluateLossV2PlusTuned2Manoeuver
-								  : (ctrl->targetMoved && rangeToTarget < rolloutReach ? evaluateLossV2PlusTuned2Terminal : evaluateLossV2PlusTuned2);
+								  : (targetSpeed > STATIONARY_TARGET_SPEED && rangeToTarget < rolloutReach ? evaluateLossV2PlusTuned2Terminal : evaluateLossV2PlusTuned2);
 
 	float values[3]; // yaw, pitch, roll
 	bankToTurnSeed(ctrl, target, ctrl->targetVelocity, values);
