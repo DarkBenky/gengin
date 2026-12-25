@@ -44,9 +44,9 @@ static int clipScaledTile(Tile tile, int dstWidth, int dstHeight, int x, int y, 
 	return scaledW > 0 && scaledH > 0;
 }
 
-static inline uint32 tilePixelScaled(Tile tile, const TileClip *clip, int row, int col, float scaleX, float scaleY) {
-	int srcCol = clip->srcX + (int)(col / scaleX);
-	int srcRow = clip->srcY + (int)(row / scaleY);
+static inline uint32 tilePixelScaled(Tile tile, const TileClip *clip, int row, int col, float scaleX, float scaleY, int x, int y) {
+	int srcCol = (int)((clip->dstX + col - x) / scaleX);
+	int srcRow = (int)((clip->dstY + row - y) / scaleY);
 	return tile.pixels[srcRow * tile.width + srcCol];
 }
 
@@ -101,7 +101,7 @@ void drawTileScaled(uint32 *dst, int dstWidth, int dstHeight, Tile tile, int x, 
 	for (int row = 0; row < clip.height; row++) {
 		for (int col = 0; col < clip.width; col++)
 			dst[(clip.dstY + row) * dstWidth + (clip.dstX + col)] =
-				tilePixelScaled(tile, &clip, row, col, scaleX, scaleY);
+				tilePixelScaled(tile, &clip, row, col, scaleX, scaleY, x, y);
 	}
 }
 
@@ -124,7 +124,7 @@ void drawTileColorScaled(uint32 *dst, int dstWidth, int dstHeight, Tile tile, in
 
 	for (int row = 0; row < clip.height; row++) {
 		for (int col = 0; col < clip.width; col++) {
-			uint32 src = tilePixelScaled(tile, &clip, row, col, scaleX, scaleY);
+			uint32 src = tilePixelScaled(tile, &clip, row, col, scaleX, scaleY, x, y);
 			if (src != 0x00000000)
 				dst[(clip.dstY + row) * dstWidth + (clip.dstX + col)] = color;
 		}
@@ -137,7 +137,7 @@ void drawTileColorScaledHdr(float3 *dst, int dstWidth, int dstHeight, Tile tile,
 
 	for (int row = 0; row < clip.height; row++) {
 		for (int col = 0; col < clip.width; col++) {
-			uint32 src = tilePixelScaled(tile, &clip, row, col, scaleX, scaleY);
+			uint32 src = tilePixelScaled(tile, &clip, row, col, scaleX, scaleY, x, y);
 			if (src != 0x00000000)
 				dst[(clip.dstY + row) * dstWidth + (clip.dstX + col)] = color;
 		}
