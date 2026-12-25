@@ -93,6 +93,9 @@
 // The 0.6 s rollout cannot see the payoff of a hard pull, so a target that
 // keeps manoeuvring off the nose gets its elevator command capped (0.5 is level).
 #define SUSTAINED_MANOEUVRE_FRAMES 5
+// Held only after the accel gate fires two frames running, so a single-frame
+// jink spike does not stretch the bank term into the straight coast between impulses.
+#define MANOEUVRE_HOLD_FRAMES 30
 #define MANOEUVRE_PULL_RANGE 500.0f
 #define MANOEUVRE_PULL_HEADING_COS 0.6f
 #define MANOEUVRE_ELEVATOR_CAP (0.5f - BANK_TURN_PULL * BANK_TURN_MAX_RATE)
@@ -488,8 +491,14 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 	}
 	if (Float3_Length(ctrl->targetAccel) > TARGET_MANOEUVER_ACCEL) {
 		ctrl->manoeuvreFrames = ctrl->manoeuvreFrames < SUSTAINED_MANOEUVRE_FRAMES ? ctrl->manoeuvreFrames + 1 : SUSTAINED_MANOEUVRE_FRAMES;
+		if (ctrl->manoeuvreFrames >= 2) {
+			ctrl->manoeuvreHold = MANOEUVRE_HOLD_FRAMES;
+		}
 	} else {
 		ctrl->manoeuvreFrames = 0;
+		if (ctrl->manoeuvreHold > 0) {
+			ctrl->manoeuvreHold--;
+		}
 	}
 	ctrl->prevTarget = target;
 
@@ -500,7 +509,9 @@ static ControllerOutput getControllerOutputV5(Controller *ctrl, float3 target, f
 		targetVel = Float3_Scale(ctrl->targetVelocity, terminalLead);
 	}
 	float rolloutReach = Float3_Length(ctrl->plane.velocity) * deltaTime * 2.25f * (float)ctrl->LookaheadSteps;
-	ControllerLossFn lossFn = Float3_Length(ctrl->targetAccel) > TARGET_MANOEUVER_ACCEL ? evaluateLossV2PlusTuned2Manoeuver : (ctrl->targetMoved && rangeToTarget < rolloutReach ? evaluateLossV2PlusTuned2Terminal : evaluateLossV2PlusTuned2);
+	ControllerLossFn lossFn = (Float3_Length(ctrl->targetAccel) > TARGET_MANOEUVER_ACCEL || ctrl->manoeuvreHold > 0)
+								  ? evaluateLossV2PlusTuned2Manoeuver
+								  : (ctrl->targetMoved && rangeToTarget < rolloutReach ? evaluateLossV2PlusTuned2Terminal : evaluateLossV2PlusTuned2);
 
 	float values[3]; // yaw, pitch, roll
 	bankToTurnSeed(ctrl, target, ctrl->targetVelocity, values);
