@@ -50,7 +50,12 @@ static ClientResponse sendRequest(const Client *c, uint8 type, const char *data,
 		res.data = malloc(rsize);
 		if (res.data) {
 			nr = recv(fd, res.data, rsize, MSG_WAITALL);
-			res.size = nr > 0 ? (uint32)nr : 0;
+			if (nr == (ssize_t)rsize) {
+				res.size = (uint32)nr;
+			} else {
+				free(res.data);
+				res.data = NULL;
+			}
 		}
 	}
 
