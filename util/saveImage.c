@@ -71,6 +71,7 @@ static void writeBmpHeaders(FILE *f, int width, int height, int dataSize) {
 
 void SaveImage(const char *filename, const Camera *camera) {
 	if (!filename || !camera || !camera->framebufferLdr) return;
+	if (camera->screenWidth <= 0 || camera->screenHeight <= 0) return;
 
 	FILE *f = fopen(filename, "wb");
 	if (!f) {
