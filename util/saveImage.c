@@ -1,5 +1,8 @@
 #include "saveImage.h"
 
+#include <limits.h>
+#include <stdlib.h>
+
 static void writeBmpHeaders(FILE *f, int width, int height, int dataSize) {
 	int fileSize = 14 + 40 + dataSize;
 
@@ -73,21 +76,35 @@ void SaveImage(const char *filename, const Camera *camera) {
 	if (!filename || !camera || !camera->framebufferLdr) return;
 	if (camera->screenWidth <= 0 || camera->screenHeight <= 0) return;
 
-	FILE *f = fopen(filename, "wb");
-	if (!f) {
-		fprintf(stderr, "Error: Could not open %s for writing.\n", filename);
+	int width = camera->screenWidth;
+	int height = camera->screenHeight;
+	if (width > (INT_MAX - 3) / 3) {
+		fprintf(stderr, "Error: Image %s is too large.\n", filename);
+		return;
+	}
+	int rowSize = (width * 3 + 3) & ~3;
+	if (height > (INT_MAX - 54) / rowSize) {
+		fprintf(stderr, "Error: Image %s is too large.\n", filename);
+		return;
+	}
+	int dataSize = rowSize * height;
+
+	uint8 *row = malloc((size_t)rowSize);
+	if (!row) {
+		fprintf(stderr, "Error: Could not allocate row buffer.\n");
 		return;
 	}
 
-	int width = camera->screenWidth;
-	int height = camera->screenHeight;
-	int rowSize = (width * 3 + 3) & ~3;
-	int dataSize = rowSize * height;
+	FILE *f = fopen(filename, "wb");
+	if (!f) {
+		fprintf(stderr, "Error: Could not open %s for writing.\n", filename);
+		free(row);
+		return;
+	}
 
 	writeBmpHeaders(f, width, height, dataSize);
 
 	// BMP rows are bottom-up, pixels are BGR
-	uint8 row[rowSize];
 	for (int y = height - 1; y >= 0; y--) {
 		for (int x = 0; x < width; x++) {
 			uint32 c = camera->framebufferLdr[y * width + x];
@@ -100,6 +117,7 @@ void SaveImage(const char *filename, const Camera *camera) {
 			row[x] = 0;
 		fwrite(row, 1, rowSize, f);
 	}
+	free(row);
 
 	if (fclose(f) != 0)
 		fprintf(stderr, "Error: Could not write %s.\n", filename);
