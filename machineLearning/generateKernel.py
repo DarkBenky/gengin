@@ -303,7 +303,7 @@ CONV_TILE_GROUPS_MIN = 32   # below this the tile's halo re-reads outweigh the s
 CONV_TILE_BLOCKS_MIN = 96   # work groups that fill the device: 3 blocks per SM here
 CONV_TILE_SPLIT_PIXELS = 1024  # below this map size a narrower tile costs more halo than it buys
 CONV_TILE_OCCUPANCY_QUADS = 64  # where 32 float4 accumulators cap occupancy, a thinner block buys waves
-CONV_TILE_OCCUPANCY_PIXELS = 16384  # the doubled filter groups only pay on a map this wide
+CONV_TILE_OCCUPANCY_PIXELS = 4096  # 209 registers cap the 16-filter block at 2/SM; 8 filters fit 3 from a 64x64 map up
 
 
 def tiledConvPlan(width, height, channels, filterSize, filters, perItem):
