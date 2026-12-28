@@ -88,6 +88,10 @@ static void *allocCameraBuffer(size_t elementSize, size_t elementCount) {
 	return aligned_alloc(64, ALIGN64(elementSize * elementCount));
 }
 
+static float3 cameraRightFor(float3 forward) {
+	return Float3_Normalize(Float3_Cross((float3){0.0f, 1.0f, 0.0f}, forward));
+}
+
 void initCamera(Camera *camera, int screenWidth, int screenHeight, float fov, float3 position, float3 forward, float3 lightDir) {
 	if (!camera) return;
 	camera->screenWidth = screenWidth;
@@ -96,18 +100,13 @@ void initCamera(Camera *camera, int screenWidth, int screenHeight, float fov, fl
 	camera->position = position;
 	camera->lightDir = lightDir;
 	camera->forward = forward;
-	camera->right = Float3_Normalize(Float3_Cross((float3){0.0f, 1.0f, 0.0f, 0.0f}, forward));
+	camera->right = cameraRightFor(forward);
 	camera->up = Float3_Cross(camera->forward, camera->right);
 	camera->aspect = (float)screenWidth / (float)screenHeight;
 	camera->fovScale = tanf(fov * 0.5f * 3.14159265f / 180.0f);
 	camera->jitter = (float2){0.0f, 0.0f};
 	camera->seed = 0.0f;
-	camera->prevPosition = camera->position;
-	camera->prevForward = camera->forward;
-	camera->prevRight = camera->right;
-	camera->prevUp = camera->up;
-	camera->prevFovScale = camera->fovScale;
-	camera->prevAspect = camera->aspect;
+	ComputePrevCameraPos(camera);
 	camera->framebufferLdr = (uint32 *)allocCameraBuffer(sizeof(uint32), screenWidth * screenHeight);
 	camera->framebufferHdr = (float3 *)allocCameraBuffer(sizeof(float3), screenWidth * screenHeight);
 	camera->tempFramebufferHdr = (float3 *)allocCameraBuffer(sizeof(float3), screenWidth * screenHeight);
@@ -161,10 +160,6 @@ void setMinDepth(Camera *camera, float minDepth) {
 		camera->minDepth = minDepth;
 	}
 	pthread_mutex_unlock(&camera->depthLock);
-}
-
-static float3 cameraRightFor(float3 forward) {
-	return Float3_Normalize(Float3_Cross((float3){0.0f, 1.0f, 0.0f}, forward));
 }
 
 static void cameraTranslate(Camera *camera, float3 direction, float amount) {
