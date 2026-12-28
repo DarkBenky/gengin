@@ -4271,292 +4271,308 @@ __kernel void cnn2dFilter_w128_h128_c256_f3_n256(
 
     if (ok)
     {
-        float sum = (a0_0.x + a0_0.y) + (a0_0.z + a0_0.w) + bias[n0 + 0];
+        float4 value4 = (float4)(0.0f);
 
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a0_0.x + a0_0.y) + (a0_0.z + a0_0.w) + bias[n0 + 0];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s0 = value;
+        }
+
+        {
+            float sum = (a0_1.x + a0_1.y) + (a0_1.z + a0_1.w) + bias[n0 + 1];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s1 = value;
+        }
+
+        {
+            float sum = (a0_2.x + a0_2.y) + (a0_2.z + a0_2.w) + bias[n0 + 2];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s2 = value;
+        }
+
+        {
+            float sum = (a0_3.x + a0_3.y) + (a0_3.z + a0_3.w) + bias[n0 + 3];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s3 = value;
         }
 
         const int idx = (y * 128 + x) * 256 + n0 + 0;
-        output[idx] = accumulate ? output[idx] + value : value;
+        *(__global float4*)(output + idx) = accumulate ? *(__global float4*)(output + idx) + value4 : value4;
     }
+
     if (ok)
     {
-        float sum = (a0_1.x + a0_1.y) + (a0_1.z + a0_1.w) + bias[n0 + 1];
+        float4 value4 = (float4)(0.0f);
 
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a0_4.x + a0_4.y) + (a0_4.z + a0_4.w) + bias[n0 + 4];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s0 = value;
         }
 
-        const int idx = (y * 128 + x) * 256 + n0 + 1;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok)
-    {
-        float sum = (a0_2.x + a0_2.y) + (a0_2.z + a0_2.w) + bias[n0 + 2];
-
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a0_5.x + a0_5.y) + (a0_5.z + a0_5.w) + bias[n0 + 5];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s1 = value;
         }
 
-        const int idx = (y * 128 + x) * 256 + n0 + 2;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok)
-    {
-        float sum = (a0_3.x + a0_3.y) + (a0_3.z + a0_3.w) + bias[n0 + 3];
-
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a0_6.x + a0_6.y) + (a0_6.z + a0_6.w) + bias[n0 + 6];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s2 = value;
         }
 
-        const int idx = (y * 128 + x) * 256 + n0 + 3;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok)
-    {
-        float sum = (a0_4.x + a0_4.y) + (a0_4.z + a0_4.w) + bias[n0 + 4];
-
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a0_7.x + a0_7.y) + (a0_7.z + a0_7.w) + bias[n0 + 7];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s3 = value;
         }
 
         const int idx = (y * 128 + x) * 256 + n0 + 4;
-        output[idx] = accumulate ? output[idx] + value : value;
+        *(__global float4*)(output + idx) = accumulate ? *(__global float4*)(output + idx) + value4 : value4;
     }
+
     if (ok)
     {
-        float sum = (a0_5.x + a0_5.y) + (a0_5.z + a0_5.w) + bias[n0 + 5];
+        float4 value4 = (float4)(0.0f);
 
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a1_0.x + a1_0.y) + (a1_0.z + a1_0.w) + bias[n0 + 0];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s0 = value;
         }
 
-        const int idx = (y * 128 + x) * 256 + n0 + 5;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok)
-    {
-        float sum = (a0_6.x + a0_6.y) + (a0_6.z + a0_6.w) + bias[n0 + 6];
-
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a1_1.x + a1_1.y) + (a1_1.z + a1_1.w) + bias[n0 + 1];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s1 = value;
         }
 
-        const int idx = (y * 128 + x) * 256 + n0 + 6;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok)
-    {
-        float sum = (a0_7.x + a0_7.y) + (a0_7.z + a0_7.w) + bias[n0 + 7];
-
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a1_2.x + a1_2.y) + (a1_2.z + a1_2.w) + bias[n0 + 2];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s2 = value;
         }
 
-        const int idx = (y * 128 + x) * 256 + n0 + 7;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok)
-    {
-        float sum = (a1_0.x + a1_0.y) + (a1_0.z + a1_0.w) + bias[n0 + 0];
-
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a1_3.x + a1_3.y) + (a1_3.z + a1_3.w) + bias[n0 + 3];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s3 = value;
         }
 
         const int idx = (y * 128 + x + 1) * 256 + n0 + 0;
-        output[idx] = accumulate ? output[idx] + value : value;
+        *(__global float4*)(output + idx) = accumulate ? *(__global float4*)(output + idx) + value4 : value4;
     }
+
     if (ok)
     {
-        float sum = (a1_1.x + a1_1.y) + (a1_1.z + a1_1.w) + bias[n0 + 1];
+        float4 value4 = (float4)(0.0f);
 
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a1_4.x + a1_4.y) + (a1_4.z + a1_4.w) + bias[n0 + 4];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s0 = value;
         }
 
-        const int idx = (y * 128 + x + 1) * 256 + n0 + 1;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok)
-    {
-        float sum = (a1_2.x + a1_2.y) + (a1_2.z + a1_2.w) + bias[n0 + 2];
-
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a1_5.x + a1_5.y) + (a1_5.z + a1_5.w) + bias[n0 + 5];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s1 = value;
         }
 
-        const int idx = (y * 128 + x + 1) * 256 + n0 + 2;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok)
-    {
-        float sum = (a1_3.x + a1_3.y) + (a1_3.z + a1_3.w) + bias[n0 + 3];
-
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a1_6.x + a1_6.y) + (a1_6.z + a1_6.w) + bias[n0 + 6];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s2 = value;
         }
 
-        const int idx = (y * 128 + x + 1) * 256 + n0 + 3;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok)
-    {
-        float sum = (a1_4.x + a1_4.y) + (a1_4.z + a1_4.w) + bias[n0 + 4];
-
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a1_7.x + a1_7.y) + (a1_7.z + a1_7.w) + bias[n0 + 7];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s3 = value;
         }
 
         const int idx = (y * 128 + x + 1) * 256 + n0 + 4;
-        output[idx] = accumulate ? output[idx] + value : value;
+        *(__global float4*)(output + idx) = accumulate ? *(__global float4*)(output + idx) + value4 : value4;
     }
-    if (ok)
-    {
-        float sum = (a1_5.x + a1_5.y) + (a1_5.z + a1_5.w) + bias[n0 + 5];
 
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x + 1) * 256 + n0 + 5;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok)
-    {
-        float sum = (a1_6.x + a1_6.y) + (a1_6.z + a1_6.w) + bias[n0 + 6];
-
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x + 1) * 256 + n0 + 6;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok)
-    {
-        float sum = (a1_7.x + a1_7.y) + (a1_7.z + a1_7.w) + bias[n0 + 7];
-
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x + 1) * 256 + n0 + 7;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -4859,292 +4875,308 @@ __kernel void cnn2dFilter_w128_h128_c256_f3_n12(
 
     if (ok && n0 + 0 < 12)
     {
-        float sum = (a0_0.x + a0_0.y) + (a0_0.z + a0_0.w) + bias[n0 + 0];
+        float4 value4 = (float4)(0.0f);
 
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a0_0.x + a0_0.y) + (a0_0.z + a0_0.w) + bias[n0 + 0];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s0 = value;
+        }
+
+        {
+            float sum = (a0_1.x + a0_1.y) + (a0_1.z + a0_1.w) + bias[n0 + 1];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s1 = value;
+        }
+
+        {
+            float sum = (a0_2.x + a0_2.y) + (a0_2.z + a0_2.w) + bias[n0 + 2];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s2 = value;
+        }
+
+        {
+            float sum = (a0_3.x + a0_3.y) + (a0_3.z + a0_3.w) + bias[n0 + 3];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s3 = value;
         }
 
         const int idx = (y * 128 + x) * 12 + n0 + 0;
-        output[idx] = accumulate ? output[idx] + value : value;
+        *(__global float4*)(output + idx) = accumulate ? *(__global float4*)(output + idx) + value4 : value4;
     }
-    if (ok && n0 + 1 < 12)
-    {
-        float sum = (a0_1.x + a0_1.y) + (a0_1.z + a0_1.w) + bias[n0 + 1];
 
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x) * 12 + n0 + 1;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok && n0 + 2 < 12)
-    {
-        float sum = (a0_2.x + a0_2.y) + (a0_2.z + a0_2.w) + bias[n0 + 2];
-
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x) * 12 + n0 + 2;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok && n0 + 3 < 12)
-    {
-        float sum = (a0_3.x + a0_3.y) + (a0_3.z + a0_3.w) + bias[n0 + 3];
-
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x) * 12 + n0 + 3;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
     if (ok && n0 + 4 < 12)
     {
-        float sum = (a0_4.x + a0_4.y) + (a0_4.z + a0_4.w) + bias[n0 + 4];
+        float4 value4 = (float4)(0.0f);
 
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a0_4.x + a0_4.y) + (a0_4.z + a0_4.w) + bias[n0 + 4];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s0 = value;
+        }
+
+        {
+            float sum = (a0_5.x + a0_5.y) + (a0_5.z + a0_5.w) + bias[n0 + 5];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s1 = value;
+        }
+
+        {
+            float sum = (a0_6.x + a0_6.y) + (a0_6.z + a0_6.w) + bias[n0 + 6];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s2 = value;
+        }
+
+        {
+            float sum = (a0_7.x + a0_7.y) + (a0_7.z + a0_7.w) + bias[n0 + 7];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s3 = value;
         }
 
         const int idx = (y * 128 + x) * 12 + n0 + 4;
-        output[idx] = accumulate ? output[idx] + value : value;
+        *(__global float4*)(output + idx) = accumulate ? *(__global float4*)(output + idx) + value4 : value4;
     }
-    if (ok && n0 + 5 < 12)
-    {
-        float sum = (a0_5.x + a0_5.y) + (a0_5.z + a0_5.w) + bias[n0 + 5];
 
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x) * 12 + n0 + 5;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok && n0 + 6 < 12)
-    {
-        float sum = (a0_6.x + a0_6.y) + (a0_6.z + a0_6.w) + bias[n0 + 6];
-
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x) * 12 + n0 + 6;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok && n0 + 7 < 12)
-    {
-        float sum = (a0_7.x + a0_7.y) + (a0_7.z + a0_7.w) + bias[n0 + 7];
-
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x) * 12 + n0 + 7;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
     if (ok && n0 + 0 < 12)
     {
-        float sum = (a1_0.x + a1_0.y) + (a1_0.z + a1_0.w) + bias[n0 + 0];
+        float4 value4 = (float4)(0.0f);
 
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a1_0.x + a1_0.y) + (a1_0.z + a1_0.w) + bias[n0 + 0];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s0 = value;
+        }
+
+        {
+            float sum = (a1_1.x + a1_1.y) + (a1_1.z + a1_1.w) + bias[n0 + 1];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s1 = value;
+        }
+
+        {
+            float sum = (a1_2.x + a1_2.y) + (a1_2.z + a1_2.w) + bias[n0 + 2];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s2 = value;
+        }
+
+        {
+            float sum = (a1_3.x + a1_3.y) + (a1_3.z + a1_3.w) + bias[n0 + 3];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s3 = value;
         }
 
         const int idx = (y * 128 + x + 1) * 12 + n0 + 0;
-        output[idx] = accumulate ? output[idx] + value : value;
+        *(__global float4*)(output + idx) = accumulate ? *(__global float4*)(output + idx) + value4 : value4;
     }
-    if (ok && n0 + 1 < 12)
-    {
-        float sum = (a1_1.x + a1_1.y) + (a1_1.z + a1_1.w) + bias[n0 + 1];
 
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x + 1) * 12 + n0 + 1;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok && n0 + 2 < 12)
-    {
-        float sum = (a1_2.x + a1_2.y) + (a1_2.z + a1_2.w) + bias[n0 + 2];
-
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x + 1) * 12 + n0 + 2;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok && n0 + 3 < 12)
-    {
-        float sum = (a1_3.x + a1_3.y) + (a1_3.z + a1_3.w) + bias[n0 + 3];
-
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x + 1) * 12 + n0 + 3;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
     if (ok && n0 + 4 < 12)
     {
-        float sum = (a1_4.x + a1_4.y) + (a1_4.z + a1_4.w) + bias[n0 + 4];
+        float4 value4 = (float4)(0.0f);
 
-        float value = sum;
-        switch (activation)
         {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
+            float sum = (a1_4.x + a1_4.y) + (a1_4.z + a1_4.w) + bias[n0 + 4];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s0 = value;
+        }
+
+        {
+            float sum = (a1_5.x + a1_5.y) + (a1_5.z + a1_5.w) + bias[n0 + 5];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s1 = value;
+        }
+
+        {
+            float sum = (a1_6.x + a1_6.y) + (a1_6.z + a1_6.w) + bias[n0 + 6];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s2 = value;
+        }
+
+        {
+            float sum = (a1_7.x + a1_7.y) + (a1_7.z + a1_7.w) + bias[n0 + 7];
+
+            float value = sum;
+            switch (activation)
+            {
+                case ReLU:    value = max(sum, 0.0f); break;
+                case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
+                case Tanh:    value = tanh(sum); break;
+                case SiLU:    value = sum / (1.0f + exp(-sum)); break;
+                case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
+                case None:    value = sum; break;
+            }
+
+            value4.s3 = value;
         }
 
         const int idx = (y * 128 + x + 1) * 12 + n0 + 4;
-        output[idx] = accumulate ? output[idx] + value : value;
+        *(__global float4*)(output + idx) = accumulate ? *(__global float4*)(output + idx) + value4 : value4;
     }
-    if (ok && n0 + 5 < 12)
-    {
-        float sum = (a1_5.x + a1_5.y) + (a1_5.z + a1_5.w) + bias[n0 + 5];
 
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x + 1) * 12 + n0 + 5;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok && n0 + 6 < 12)
-    {
-        float sum = (a1_6.x + a1_6.y) + (a1_6.z + a1_6.w) + bias[n0 + 6];
-
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x + 1) * 12 + n0 + 6;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
-    if (ok && n0 + 7 < 12)
-    {
-        float sum = (a1_7.x + a1_7.y) + (a1_7.z + a1_7.w) + bias[n0 + 7];
-
-        float value = sum;
-        switch (activation)
-        {
-            case ReLU:    value = max(sum, 0.0f); break;
-            case Sigmoid: value = 1.0f / (1.0f + exp(-sum)); break;
-            case Tanh:    value = tanh(sum); break;
-            case SiLU:    value = sum / (1.0f + exp(-sum)); break;
-            case GELU:    value = 0.5f * sum * (1.0f + erf(sum * 0.70710678f)); break;
-            case None:    value = sum; break;
-        }
-
-        const int idx = (y * 128 + x + 1) * 12 + n0 + 7;
-        output[idx] = accumulate ? output[idx] + value : value;
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -5621,29 +5653,29 @@ __kernel void cnn2dAttention_m32_d64(
     const int lid = get_local_id(0);
     const int atBase = get_global_id(1) * 2048;
     const int qBase = atBase + r * 64;
-    __global float* w = scratch + get_global_id(1) * 1024 + r * 32;
+    __local float w[32];
     const int limit = 32;
 
-    // pass 1: scale every score into the scratch slice and keep the max
+    // pass 1: score every key into the local slice and keep the max
     float m = -INFINITY;
     for (int s = lid; s < limit; s += 32)
     {
-        float dot = 0.0f;
-        for (int d = 0; d < 64; d++)
-            dot += q[qBase + d] * k[atBase + s * 64 + d];
-        const float score = dot * 0.125000000f;
+        float4 dot4 = (float4)(0.0f);
+        for (int d = 0; d < 16; d++)
+            dot4 += *(__global const float4*)(q + qBase + 4 * d) * *(__global const float4*)(k + atBase + s * 64 + 4 * d);
+        const float score = ((dot4.x + dot4.y) + (dot4.z + dot4.w)) * 0.125000000f;
         w[s] = score;
         m = max(m, score);
     }
     part[lid] = m;
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
     for (int step = 16; step > 0; step >>= 1)
     {
         if (lid < step) part[lid] = max(part[lid], part[lid + step]);
-        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+        barrier(CLK_LOCAL_MEM_FENCE);
     }
     m = part[0];
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
 
     // pass 2: exponentiate against the max and sum for the normaliser
     float sum = 0.0f;
@@ -5654,14 +5686,14 @@ __kernel void cnn2dAttention_m32_d64(
         sum += e;
     }
     part[lid] = sum;
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
     for (int step = 16; step > 0; step >>= 1)
     {
         if (lid < step) part[lid] += part[lid + step];
-        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+        barrier(CLK_LOCAL_MEM_FENCE);
     }
     sum = part[0];
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
 
     // pass 3: one lane per output column, weighted sum over the keys
     for (int d = lid; d < 64; d += 32)
@@ -5692,29 +5724,29 @@ __kernel void cnn2dAttention_m32_d64_causal(
     const int lid = get_local_id(0);
     const int atBase = get_global_id(1) * 2048;
     const int qBase = atBase + r * 64;
-    __global float* w = scratch + get_global_id(1) * 1024 + r * 32;
+    __local float w[32];
     const int limit = r + 1;
 
-    // pass 1: scale every score into the scratch slice and keep the max
+    // pass 1: score every key into the local slice and keep the max
     float m = -INFINITY;
     for (int s = lid; s < limit; s += 32)
     {
-        float dot = 0.0f;
-        for (int d = 0; d < 64; d++)
-            dot += q[qBase + d] * k[atBase + s * 64 + d];
-        const float score = dot * 0.125000000f;
+        float4 dot4 = (float4)(0.0f);
+        for (int d = 0; d < 16; d++)
+            dot4 += *(__global const float4*)(q + qBase + 4 * d) * *(__global const float4*)(k + atBase + s * 64 + 4 * d);
+        const float score = ((dot4.x + dot4.y) + (dot4.z + dot4.w)) * 0.125000000f;
         w[s] = score;
         m = max(m, score);
     }
     part[lid] = m;
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
     for (int step = 16; step > 0; step >>= 1)
     {
         if (lid < step) part[lid] = max(part[lid], part[lid + step]);
-        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+        barrier(CLK_LOCAL_MEM_FENCE);
     }
     m = part[0];
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
 
     // pass 2: exponentiate against the max and sum for the normaliser
     float sum = 0.0f;
@@ -5725,14 +5757,14 @@ __kernel void cnn2dAttention_m32_d64_causal(
         sum += e;
     }
     part[lid] = sum;
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
     for (int step = 16; step > 0; step >>= 1)
     {
         if (lid < step) part[lid] += part[lid + step];
-        barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+        barrier(CLK_LOCAL_MEM_FENCE);
     }
     sum = part[0];
-    barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE);
+    barrier(CLK_LOCAL_MEM_FENCE);
 
     // pass 3: one lane per output column, weighted sum over the keys
     for (int d = lid; d < 64; d += 32)
