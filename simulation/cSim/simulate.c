@@ -372,6 +372,16 @@ static float surfaceDeflection(const Surface *surface) {
 	return 0.0f;
 }
 
+static float elevatorAuthority(float aoaDeg) {
+	float authority = 1.0f;
+	float aoaMag = fabsf(aoaDeg);
+	if (aoaMag > 22.0f) {
+		float t = fminf(1.0f, (aoaMag - 22.0f) / 14.0f);
+		authority = 1.0f + (0.12f - 1.0f) * t;
+	}
+	return authority;
+}
+
 void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 	// Lazy-init velocity — handles base plane copies and old structs without velocity field.
 	if (Float3_Length(plane->velocity) < 1.0f && plane->currentSpeed > 1.0f)
@@ -468,14 +478,7 @@ void updatePlane(Plane *plane, float deltaTime, float3 *newForwardDirection) {
 	// no extra force, so full stick winds up to a bounded AoA instead of
 	// driving the nose past 90 deg into an endless tumble (drag from the
 	// stalled wing then wiped out all energy and the plane never looped).
-	float elevAuthority = 1.0f;
-	{
-		float aoaMag = fabsf(aoa_deg);
-		if (aoaMag > 22.0f) {
-			float t = fminf(1.0f, (aoaMag - 22.0f) / 14.0f);
-			elevAuthority = 1.0f + (0.12f - 1.0f) * t;
-		}
-	}
+	float elevAuthority = elevatorAuthority(aoa_deg);
 	float pitchTorque = -elevDefl * q * plane->rightElevator.surfaceArea * plane->rightElevator.liftCoefficient * LEVER_ELEVATOR * controlScale * elevAuthority;
 	pitchTorque -= aoa_rad * q * 2.5f * controlScale;
 
