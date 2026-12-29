@@ -83,6 +83,7 @@
 #define SURFACE_MARGIN_FRACTION 0.25f
 #define SURFACE_MARGIN_WEIGHT 400.0f
 
+#define MANOEUVRE_BANK_WEIGHT 5.5f
 #define BANK_TURN_LEAD 0.7f
 #define BANK_TURN_TURN_T 0.5f
 #define BANK_TURN_MAX_RATE 0.5f
@@ -416,7 +417,7 @@ static float evaluateLossV2PlusTuned2Manoeuver(const Controller *ctrl, float val
 		effort += STATIONARY_PULL_SURCHARGE * fabsf(values[1] - 0.5f);
 	float surfaceMargin = surfaceMarginCharge(values[0]) + surfaceMarginCharge(values[1]) + surfaceMarginCharge(values[2]);
 
-	float loss = (finalAlignment + finalAlignVel + finalBank * finalBank) * alignWeight + 0.5f * ((runningAlignment / (float)ctrl->LookaheadSteps) * alignWeight + (runningAlignVel / (float)ctrl->LookaheadSteps) * alignWeight + (runningBank / (float)ctrl->LookaheadSteps) * alignWeight) + distImprovement + overshootTerm + effortWeight * effort + alignVelChord + TERMINAL_MISS_WEIGHT * terminalMiss + EXT_MISS_WEIGHT * extendedMiss + surfaceMargin;
+	float loss = (finalAlignment + finalAlignVel + MANOEUVRE_BANK_WEIGHT * finalBank * finalBank) * alignWeight + 0.5f * ((runningAlignment / (float)ctrl->LookaheadSteps) * alignWeight + (runningAlignVel / (float)ctrl->LookaheadSteps) * alignWeight + (MANOEUVRE_BANK_WEIGHT * runningBank / (float)ctrl->LookaheadSteps) * alignWeight) + distImprovement + overshootTerm + effortWeight * effort + alignVelChord + TERMINAL_MISS_WEIGHT * terminalMiss + EXT_MISS_WEIGHT * extendedMiss + surfaceMargin;
 
 	return loss;
 }
