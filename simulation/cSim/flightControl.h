@@ -82,3 +82,4 @@ float3 missileGuidanceAccel(float3 position, float3 velocity, float3 targetPosit
 
 // Missile controller; deflections come back in 01 units.
 MissileControllerOutput getControllerOutputMissile(Missile *missile, float3 targetPosition, float3 targetVelocity, float deltaTime);
+MissileControllerOutput getControllerOutputMissilePrepared(Missile *missile, float3 targetVelocity, float deltaTime, const MissileMotion *motion);
