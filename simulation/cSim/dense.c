@@ -160,6 +160,16 @@ int LoadModel(Model *model, const char *filename) {
 	FILE *f = fopen(filename, "rb");
 	if (!f) return 1;
 
+	if (fseek(f, 0, SEEK_END) != 0) {
+		fclose(f);
+		return 1;
+	}
+	long fileSize = ftell(f);
+	if (fileSize < 0 || fseek(f, 0, SEEK_SET) != 0) {
+		fclose(f);
+		return 1;
+	}
+
 	uint32 magic, version, inputSize, outputSize, numLayers;
 	if (fread(&magic, sizeof(uint32), 1, f) != 1 || magic != MODEL_MAGIC) {
 		fclose(f);
@@ -181,12 +191,17 @@ int LoadModel(Model *model, const char *filename) {
 		fclose(f);
 		return 6;
 	}
+	if (inputSize == 0 || outputSize == 0 || numLayers == 0) {
+		fclose(f);
+		return 9;
+	}
 
 	// Zero stale state so FreeModel is safe on uninitialized models.
 	// If model was previously initialized, call FreeModel before LoadModel.
 	memset(model, 0, sizeof(*model));
 	InitModel(model, inputSize, outputSize);
 
+	uint32 expectedInput = inputSize;
 	for (uint32 i = 0; i < numLayers; i++) {
 		uint32 lIn, lOut;
 		ActivationFunc act;
@@ -205,6 +220,19 @@ int LoadModel(Model *model, const char *filename) {
 			fclose(f);
 			return 7;
 		}
+		if (lIn == 0 || lOut == 0 || lIn != expectedInput || (uint32)act > TANH ||
+			(uint64)lIn * lOut > UINT32_MAX) {
+			FreeModel(model);
+			fclose(f);
+			return 9;
+		}
+		uint64 payloadBytes = ((uint64)lIn * lOut + lOut) * sizeof(float);
+		if (payloadBytes > (uint64)fileSize) {
+			FreeModel(model);
+			fclose(f);
+			return 9;
+		}
+		expectedInput = lOut;
 
 		AddDenseLayer(model, lIn, lOut, act);
 		DenseLayer *layer = &model->layers[model->numLayers - 1];
@@ -219,6 +247,11 @@ int LoadModel(Model *model, const char *filename) {
 			fclose(f);
 			return 8;
 		}
+	}
+	if (expectedInput != outputSize) {
+		FreeModel(model);
+		fclose(f);
+		return 9;
 	}
 
 	fclose(f);
