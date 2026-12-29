@@ -85,7 +85,7 @@ void serverRun(Server *s) {
 		}
 
 		nr = recv(client_fd, requestBase, incoming_size, MSG_WAITALL);
-		if (nr <= 0) {
+		if (nr != (ssize_t)incoming_size) {
 			s->currentRequest.data = requestBase;
 			close(client_fd);
 			continue;
