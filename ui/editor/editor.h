@@ -244,10 +244,10 @@ void applyHighlight(editorUi *ui, ThreadPool *threadPool, int px, int py) {
 	int height = cam->screenHeight;
 
 	// if selected object not Null tint pixel in frame buffer with highlight color
-	if (ui->selectedObject != NULL && cam->objectIdBuffer != NULL) {
+	if (ui->selectedObject != NULL && cam->objectIdBuffer != NULL && height > 0) {
 		int targetId = (int)(ui->selectedObject - ui->scene->objects);
 		if (targetId >= 0 && targetId < ui->scene->count) {
-			highlightTask tasks[(HEIGHT + EDITOR_ROWS_PER_TASK - 1) / EDITOR_ROWS_PER_TASK];
+			highlightTask tasks[(height + EDITOR_ROWS_PER_TASK - 1) / EDITOR_ROWS_PER_TASK];
 			int taskCount = 0;
 			for (int rowStart = 0; rowStart < height; rowStart += EDITOR_ROWS_PER_TASK) {
 				int rowEnd = rowStart + EDITOR_ROWS_PER_TASK;
@@ -269,10 +269,10 @@ void applyHighlightV2(editorUi *ui, ThreadPool *threadPool, int px, int py) {
 	int height = cam->screenHeight;
 
 	// if selected object not Null tint pixel in frame buffer with highlight color
-	if (ui->selectedObject != NULL && cam->objectIdBuffer != NULL) {
+	if (ui->selectedObject != NULL && cam->objectIdBuffer != NULL && height > 0) {
 		int targetId = (int)(ui->selectedObject - ui->scene->objects);
 		if (targetId >= 0 && targetId < ui->scene->count) {
-			highlightTask tasks[(HEIGHT + EDITOR_ROWS_PER_TASK - 1) / EDITOR_ROWS_PER_TASK];
+			highlightTask tasks[(height + EDITOR_ROWS_PER_TASK - 1) / EDITOR_ROWS_PER_TASK];
 			int taskCount = 0;
 			for (int rowStart = 0; rowStart < height; rowStart += EDITOR_ROWS_PER_TASK) {
 				int rowEnd = rowStart + EDITOR_ROWS_PER_TASK;
@@ -294,10 +294,10 @@ void applyHighlightEdge(editorUi *ui, ThreadPool *threadPool, int px, int py) {
 	int height = cam->screenHeight;
 
 	// if selected object not Null tint pixel in frame buffer with highlight color
-	if (ui->selectedObject != NULL && cam->objectIdBuffer != NULL) {
+	if (ui->selectedObject != NULL && cam->objectIdBuffer != NULL && height > 0) {
 		int targetId = (int)(ui->selectedObject - ui->scene->objects);
 		if (targetId >= 0 && targetId < ui->scene->count) {
-			highlightTask tasks[(HEIGHT + EDITOR_ROWS_PER_TASK - 1) / EDITOR_ROWS_PER_TASK];
+			highlightTask tasks[(height + EDITOR_ROWS_PER_TASK - 1) / EDITOR_ROWS_PER_TASK];
 			int taskCount = 0;
 			for (int rowStart = 0; rowStart < height; rowStart += EDITOR_ROWS_PER_TASK) {
 				int rowEnd = rowStart + EDITOR_ROWS_PER_TASK;
